@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AWDPI 公众号同步",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "扫码登录公众号后台后，把 AWDPI 公众号新发表的文章自动同步到 AWDPI 官网。",
   "icons": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" },
   "action": {
