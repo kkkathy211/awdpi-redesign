@@ -95,7 +95,8 @@ Resources:
       Runtime: nodejs22.x
       Architectures: [arm64]
       MemorySize: 512
-      Timeout: 20
+      # Up to ~25 s for the extension's submit (category model 12 s + GitHub dispatch 8 s); API Gateway stops at 30 s.
+      Timeout: 29
       LoggingConfig:
         LogGroup: !Ref LogGroup
         LogFormat: JSON
@@ -119,6 +120,7 @@ Resources:
                 - !Sub '${Bucket.Arn}/drafts/*'
                 - !Sub '${Bucket.Arn}/inbox/*'
                 - !Sub '${Bucket.Arn}/status/*'
+                - !Sub '${Bucket.Arn}/auto/*'
             - Sid: ListForNotFound
               Effect: Allow
               Action: s3:ListBucket

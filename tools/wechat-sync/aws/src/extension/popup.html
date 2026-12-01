@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>AWDPI 公众号同步</title>
+<style>
+:root{color-scheme:light dark;--bg:#fbf7f1;--card:#fff;--sunk:#f5eee4;--ink:#26180e;--muted:#6e5d50;--line:#ecdfd0;--coral:#ff6e4f;--accent:#c4401c;--ok:#2f7d4f;--warn:#8a4b00;--warn-bg:#fff2e3;--err:#bf210a}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1511;--card:#261e18;--sunk:#201913;--ink:#f7ede3;--muted:#c3b2a3;--line:#3b2f26;--accent:#ff9277;--ok:#6cc495;--warn:#f0b45c;--warn-bg:#3a2e1c;--err:#ff8f80}}
+*{box-sizing:border-box}
+body{margin:0;width:380px;background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif}
+body.tab{width:auto;max-width:640px;margin:24px auto;padding:0 16px}
+main{padding:14px 16px 16px}
+header{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:12px}
+header img{width:28px;height:28px}
+header strong{display:block;font-size:15px}
+header span{font-size:12px;color:var(--muted)}
+h2{font-size:13px;margin:16px 0 6px;color:var(--muted);font-weight:600}
+p{margin:0 0 10px}
+a{color:var(--accent)}
+button{font:inherit;font-weight:700;padding:7px 16px;border-radius:999px;border:0;background:var(--coral);color:#26180e;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:600;padding:4px 12px}
+input{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);margin-bottom:8px}
+.row{display:flex;align-items:center;gap:10px;margin:10px 0}
+.muted{color:var(--muted);font-size:12px}
+.err{color:var(--err)}
+.note{border-radius:10px;padding:8px 10px;background:var(--warn-bg);color:var(--warn)}
+ul{list-style:none;padding:0;margin:0}
+li.report{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:8px}
+li.report .when{font-size:12px;color:var(--muted)}
+li.report ul{margin-top:4px}
+li.report li{margin:2px 0;overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:0 7px;margin-right:4px}
+.t-done{background:#e3f3e8;color:#2f7d4f}.t-held{background:var(--warn-bg);color:var(--warn)}.t-failed{background:#ffe4df;color:#bf210a}
+@media (prefers-color-scheme:dark){.t-done{background:#1d3326;color:#6cc495}.t-failed{background:#3d2224;color:#ff8f80}}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;color:var(--accent);font-weight:600}
+details p{margin:8px 0}
+</style>
+</head>
+<body>
+<main>
+<header><img src="icon48.png" alt=""><div><strong>AWDPI 公众号同步</strong><span id="ver"></span></div></header>
+
+<section id="setup" hidden>
+<p>第一次使用：输入团队密码（就是同步表单的那个密码）。每个浏览器只需输入一次。</p>
+<form id="loginform"><input type="password" id="pw" placeholder="团队密码" autocomplete="current-password" required><button type="submit" id="loginbtn">保存</button></form>
+<p id="loginerr" class="err" hidden></p>
+</section>
+
+<section id="main" hidden>
+<p id="update" class="note" hidden></p>
+<p>扫码登录 <a href="https://mp.weixin.qq.com/" target="_blank" rel="noopener">公众号后台</a> 后，新文章会自动同步到官网，完成后弹出通知。</p>
+<div class="row"><button type="button" id="runbtn">立即检查</button><span id="busy" class="muted" hidden>正在检查，文章会在后台标签页里打开再自动关掉……</span></div>
+<p id="runerr" class="err" hidden></p>
+<div id="heldbox" hidden><h2>需要核对后再发布</h2><ul id="held"></ul></div>
+<h2>最近的检查</h2>
+<ul id="reports"><li class="muted">还没有检查过。</li></ul>
+<details>
+<summary>更多</summary>
+<p><button type="button" class="ghost" id="drybtn">试运行</button> 读取最新的一篇，完整走一遍导入流程，但不发布到官网。</p>
+<p><button type="button" class="ghost" id="logoutbtn">退出</button> 清除这个浏览器保存的登录凭证。</p>
+<p class="muted">扩展只读取 AWDPI 公众号的发表记录和文章内容，不保存、也不发送公众号的登录信息。</p>
+</details>
+</section>
+</main>
+<script src="popup.js"></script>
+</body>
+</html>

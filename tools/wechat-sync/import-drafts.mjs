@@ -15,7 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { plainText } from "./aws/src/classify.mjs";
+import { reprintSign } from "./aws/src/reprint.mjs";
 
 const [repoArg, draftsDir, reportPath] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const dry = process.argv.includes("--dry-run");
@@ -48,10 +48,6 @@ for (const name of fs.readdirSync(draftsDir).filter((n) => n.endsWith(".json")))
   if (!before || String(d.createdAt) > String(before.createdAt)) drafts.set(key, d);
 }
 
-// Signs that the article was taken from another account. The bookmark reads WeChat's "以下文章来源于" card;
-// the text phrases catch manual reprints. 编译 and 翻译 are our own columns, image credits ("图片来源") are not reprints.
-const REPRINT = /转载自|转自[^\s，。]{1,20}(公众号|微信)|经授权转载|授权转载|本文来源于|文章来源[:：]/;
-
 const report = { imported: [], held: [], skipped: [], failed: [] };
 const list = [...drafts.values()].sort((x, y) => String(x.date).localeCompare(String(y.date)));
 for (const d of list) {
@@ -60,8 +56,7 @@ for (const d of list) {
   const wechatId = `${a.biz}-${a.mid}-${a.idx}`;
   if (a.biz !== ALLOWED_BIZ) { report.skipped.push({ ...entry, why: "不是 AWDPI 公众号发的" }); continue; }
   if (onSite.has(wechatId) || onSite.has(d.slug)) { report.skipped.push({ ...entry, why: `已在网站上（${onSite.get(wechatId) || onSite.get(d.slug)}）` }); continue; }
-  const text = plainText(a.html);
-  const sign = (/来源于|转载/.test(a.shareSource || "") && a.shareSource) || (text.match(REPRINT) || [])[0];
+  const sign = reprintSign(a);
   if (sign) { report.held.push({ ...entry, why: `可能是转载：${String(sign).slice(0, 60)}` }); continue; }
   const category = d.suggestion?.category || "";
   const submission = {

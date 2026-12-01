@@ -6,14 +6,21 @@
 //   GET  /status/<id>/data     progress as JSON (written by the GitHub workflow)
 //   GET  /session              whether this computer is remembered (the form then hides the password field)
 //   GET  /forget               forget this computer
+//   GET  /review/<id>          the confirm form for an article the Chrome extension held back (possible reprint)
+//   GET  /extension.zip        the Chrome extension (src/extension/) with this address filled in
+//   POST /ext/login            the extension trades the team password for a signed token (once per browser)
+//   POST /ext/known            the extension asks which articles the website already has
+//   POST /ext/submit           the extension sends one article: published straight away, or held for /review
 // The confirm form suggests a category with a model on Bedrock (classify.mjs); the categories are read from
 // data/story_categories.json in the website repository. Article text is never logged. Drafts expire after 2 days, submissions and progress after 90 (bucket lifecycle).
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
+import zlib from "node:zlib";
 import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 import { BedrockRuntimeClient } from "@aws-sdk/client-bedrock-runtime";
 import { choices, classify, plainText } from "./classify.mjs";
+import { reprintSign } from "./reprint.mjs";
 
 const s3 = new S3Client({});
 const ssm = new SSMClient({});
@@ -135,12 +142,16 @@ function checkArticle(a) {
   return "";
 }
 
-function derive(a) {
+// Same naming as the existing stories: publication date (Beijing) + first 4 hex digits of the title's SHA-256.
+function nameOf(title, ct) {
   const date = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
-  }).format(new Date(Number(a.ct) * 1000));
-  // Same naming as the existing stories: date + first 4 hex digits of the title's SHA-256.
-  const slug = `${date.replaceAll("-", "")}-${createHash("sha256").update(a.title.trim()).digest("hex").slice(0, 4)}`;
+  }).format(new Date(Number(ct) * 1000));
+  return { date, slug: `${date.replaceAll("-", "")}-${createHash("sha256").update(String(title).trim()).digest("hex").slice(0, 4)}` };
+}
+
+function derive(a) {
+  const { date, slug } = nameOf(a.title, a.ct);
   const zh = /\p{Script=Han}/u.test(a.title);
   const text = a.html.replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
   const images = (a.html.match(/<img\b/gi) || []).length;
@@ -202,7 +213,7 @@ async function remembered(event) {
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
-async function dispatch(id) {
+async function dispatch(id, dryRun = false) {
   const token = await param(TOKEN_PARAM);
   if (!token) {
     log("dispatch_skipped", { reason: "no_token" });
@@ -216,7 +227,7 @@ async function dispatch(id) {
       "X-GitHub-Api-Version": "2022-11-28",
       "User-Agent": "awdpi-wechat-sync",
     },
-    body: JSON.stringify({ ref: "main", inputs: { id } }),
+    body: JSON.stringify({ ref: "main", inputs: dryRun ? { id, dry_run: "true" } : { id } }),
     signal: AbortSignal.timeout(8000),
   }).catch((e) => ({ status: 0, error: e.name }));
   if (r.status !== 204) {
@@ -275,6 +286,11 @@ export async function handler(event) {
     if (method === "GET" && path === "/forget") {
       return { ...html(200, message("已经忘记这台电脑", "下次在这台电脑上同步文章时，需要重新输入团队密码。")), cookies: [FORGET_COOKIE] };
     }
+    if (method === "GET" && path === "/extension.zip") return extensionZip(endpoint);
+    if (method === "POST" && path === "/ext/login") return await extLogin(event);
+    if (method === "POST" && path === "/ext/known") return await extKnown(event);
+    if (method === "POST" && path === "/ext/submit") return await extSubmit(event);
+    if (method === "GET" && (m = path.match(/^\/review\/([0-9a-f-]{36})$/)) && UUID.test(m[1])) return await review(m[1]);
     if (method === "GET" && (m = path.match(/^\/status\/([0-9a-f-]{36})$/)) && UUID.test(m[1])) return html(200, ...statusPage(m[1]));
     if (method === "GET" && (m = path.match(/^\/status\/([0-9a-f-]{36})\/data$/)) && UUID.test(m[1])) {
       return json(200, (await get(`status/${m[1]}.json`)) || { state: "unknown" });
@@ -347,8 +363,199 @@ async function submit(event) {
   return done;
 }
 
+// ---------- Chrome extension ----------
+// The extension (src/extension/) runs in an editor's Chrome. While the editor is logged in to the 公众号 backend it reads
+// the backend's 发表记录 list, asks /ext/known which articles the website already has, reads each new one in a
+// background tab with the bookmark's code (reader.js, made from bookmarklet.js below) and sends it to /ext/submit.
+// Articles without a reprint sign and with a category are published straight away. Possible reprints, and articles
+// without a category (model unavailable), are kept as drafts for the editors to confirm on /review/<id>.
+// Each published article leaves a marker in auto/, so it is not sent twice while the website is still being built.
+const EXT_DIR = new URL("./extension/", import.meta.url);
+const EXT_VERSION = JSON.parse(fs.readFileSync(new URL("manifest.json", EXT_DIR), "utf8")).version;
+const EXT_DAYS = 365;
+const ARTICLE_KEY = /^[A-Za-z0-9+/=]{8,40}-\d{1,12}-\d{1,3}$/; // <__biz>-<mid>-<idx>
+
+// The extension's login: like the remember-this-computer cookie (keyed on the team password, so changing the
+// password logs every extension out), but sent as a bearer token.
+async function extToken() {
+  const exp = Math.floor(Date.now() / 1000) + EXT_DAYS * 86400;
+  const sig = createHmac("sha256", await rememberKey()).update(`ext:${exp}`).digest("base64url");
+  return `${exp}.${sig}`;
+}
+async function extAuthorised(event) {
+  const m = String(event.headers?.authorization || "").match(/^Bearer (\d+)\.([A-Za-z0-9_-]+)$/);
+  if (!m || Number(m[1]) < Date.now() / 1000) return false;
+  const key = await rememberKey();
+  if (!key) return false;
+  const expected = createHmac("sha256", key).update(`ext:${m[1]}`).digest();
+  const given = Buffer.from(m[2], "base64url");
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+function bodyJson(event) {
+  try {
+    return JSON.parse(bodyText(event));
+  } catch {
+    return null;
+  }
+}
+
+async function extLogin(event) {
+  if (!(await checkPassword(String(bodyJson(event)?.password || "")))) {
+    log("ext_login_rejected");
+    return json(401, { error: "团队密码不对。" });
+  }
+  log("ext_login");
+  return json(200, { token: await extToken(), version: EXT_VERSION });
+}
+
+// items: [{ key: "<biz>-<mid>-<idx>", title, ct }] -> the keys the website already has or is publishing.
+// Also says which accounts may be synced, so the extension leaves other 公众号 alone.
+async function extKnown(event) {
+  if (!(await extAuthorised(event))) return json(401, { error: "login" });
+  const items = bodyJson(event)?.items;
+  if (!Array.isArray(items) || items.length > 60) return json(400, { error: "items" });
+  const known = [];
+  await Promise.all(items.map(async (x) => {
+    if (!ARTICLE_KEY.test(String(x?.key)) || typeof x.title !== "string" || !/^\d{9,11}$/.test(String(x.ct))) return;
+    if ((await exists(`auto/${x.key}.json`)) || (await storyExists(nameOf(x.title, x.ct).slug))) known.push(x.key);
+  }));
+  return json(200, { known, allowed: ALLOWED_BIZ, version: EXT_VERSION });
+}
+
+async function extSubmit(event) {
+  if (!(await extAuthorised(event))) return json(401, { error: "login" });
+  if (bodyText(event).length > MAX_BODY) return json(413, { state: "failed", message: "文章太长，请联系网站管理员手动添加。" });
+  const b = bodyJson(event);
+  const a = b?.article;
+  const problem = checkArticle(a);
+  if (problem) {
+    log("ext_rejected");
+    return json(400, { state: "failed", message: problem });
+  }
+  const dryRun = b.dryRun === true; // an admin's test: the workflow imports and checks the build but does not publish
+  const key = `${a.biz}-${a.mid}-${a.idx}`;
+  const derived = derive(a);
+  if (!dryRun && ARTICLE_KEY.test(key) && ((await exists(`auto/${key}.json`)) || (await storyExists(derived.slug)))) {
+    return json(200, { state: "exists", url: derived.url });
+  }
+  const { list: cats, rules } = await categories(a.title);
+  const suggestion = await suggest(a, cats, rules);
+  const description = cardText(a, suggestion);
+  const cat = suggestion && cats.find((c) => c.id === suggestion.category);
+  const sign = reprintSign(a);
+  const id = randomUUID();
+  const now = new Date().toISOString();
+  if (sign || (cats.length && !cat)) {
+    await put(`drafts/${id}.json`, { id, createdAt: now, ...derived, suggestion, description, article: a });
+    log("ext_held", { id, slug: derived.slug, reprint: Boolean(sign) });
+    return json(200, { state: "held", why: sign ? `可能是转载：${sign}` : "没能自动选出分类", review: `/review/${id}`, url: derived.url });
+  }
+  await put(`inbox/${id}.json`, {
+    id, slug: derived.slug, date: derived.date, url: derived.url, origin: "original", authorised: false,
+    category: cat?.id || "", description, submittedAt: now, via: "extension", article: a,
+  });
+  const started = await dispatch(id, dryRun);
+  await put(`status/${id}.json`, { state: started ? "queued" : "waiting", title: a.title, url: derived.url, at: now });
+  if (!dryRun && ARTICLE_KEY.test(key)) await put(`auto/${key}.json`, { id, slug: derived.slug, at: now });
+  log("ext_submitted", { id, slug: derived.slug, category: cat?.id || null, source: suggestion?.source || null, started, dryRun });
+  return json(200, { state: started ? "queued" : "waiting", status: `/status/${id}`, url: derived.url, category: cat?.zh || "", dryRun });
+}
+
+// The usual confirm form for an article the extension held back.
+async function review(id) {
+  if (await exists(`status/${id}.json`)) return { statusCode: 303, headers: { Location: `/status/${id}` }, body: "" };
+  const draft = await get(`drafts/${id}.json`);
+  if (!draft) return html(410, message("核对页已过期", "核对页只保留 2 天。重新登录公众号后台，扩展会再读一次这篇文章；也可以在文章页上点“同步到官网”书签。"));
+  const { list: cats } = await categories(draft.article.title);
+  return html(200, ...formPage({ id, article: draft.article, d: draft, already: await storyExists(draft.slug), cats }));
+}
+
+// The article reader for the extension: the bookmark's code, returning what it read instead of posting it.
+function readerSource() {
+  let s = BOOKMARKLET_SOURCE.split("\n").filter((line) => !/^\s*\/\//.test(line)).join("\n");
+  for (const [re, to] of [
+    [/\n\s*var E = "__ENDPOINT__";/, ""],
+    [/alert\([^;]*\);\s*return;/, 'return { error: "no-article" };'],
+    [/var f = document\.createElement\("form"\);[\s\S]*f\.submit\(\);/, "return data;"],
+  ]) {
+    if (!re.test(s)) throw new Error(`bookmarklet.js changed: ${re} not found; update readerSource() in index.mjs`);
+    s = s.replace(re, to);
+  }
+  return `// Made from bookmarklet.js by the sync form (index.mjs). Runs in the article page; its value is what the bookmark would post.\n${s}\n`;
+}
+
+// A plain zip file (deflate), enough for Chrome's "load unpacked" after unzipping.
+function zip(files) {
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  for (const f of files) {
+    const name = Buffer.from(f.name, "utf8");
+    const crc = zlib.crc32(f.data) >>> 0;
+    const body = zlib.deflateRawSync(f.data);
+    const head = Buffer.alloc(30);
+    head.writeUInt32LE(0x04034b50, 0);
+    head.writeUInt16LE(20, 4);
+    head.writeUInt16LE(0x0800, 6); // UTF-8 names
+    head.writeUInt16LE(8, 8); // deflate
+    head.writeUInt16LE(0x21, 12); // 1980-01-01
+    head.writeUInt32LE(crc, 14);
+    head.writeUInt32LE(body.length, 18);
+    head.writeUInt32LE(f.data.length, 22);
+    head.writeUInt16LE(name.length, 26);
+    const entry = Buffer.alloc(46);
+    entry.writeUInt32LE(0x02014b50, 0);
+    entry.writeUInt16LE(20, 4);
+    entry.writeUInt16LE(20, 6);
+    entry.writeUInt16LE(0x0800, 8);
+    entry.writeUInt16LE(8, 10);
+    entry.writeUInt16LE(0x21, 14);
+    entry.writeUInt32LE(crc, 16);
+    entry.writeUInt32LE(body.length, 20);
+    entry.writeUInt32LE(f.data.length, 24);
+    entry.writeUInt16LE(name.length, 28);
+    entry.writeUInt32LE(offset, 42);
+    parts.push(head, name, body);
+    central.push(entry, name);
+    offset += head.length + name.length + body.length;
+  }
+  const dir = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(dir.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...parts, dir, end]);
+}
+
+let extensionCache = null;
+function extensionFiles(endpoint) {
+  const files = fs.readdirSync(EXT_DIR).filter((n) => !n.startsWith(".")).sort().map((name) => {
+    let data = fs.readFileSync(new URL(name, EXT_DIR));
+    if (/\.(js|json|html)$/.test(name)) data = Buffer.from(data.toString("utf8").replaceAll("__ENDPOINT__", endpoint));
+    return { name: `awdpi-wechat-sync/${name}`, data };
+  });
+  files.push({ name: "awdpi-wechat-sync/reader.js", data: Buffer.from(readerSource()) });
+  return files;
+}
+function extensionZip(endpoint) {
+  if (extensionCache?.endpoint !== endpoint) extensionCache = { endpoint, body: zip(extensionFiles(endpoint)).toString("base64") };
+  return {
+    statusCode: 200,
+    headers: {
+      "Content-Type": "application/zip",
+      "Content-Disposition": `attachment; filename="awdpi-wechat-sync-${EXT_VERSION}.zip"`,
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+    body: extensionCache.body,
+    isBase64Encoded: true,
+  };
+}
+
 // ---------- pages ----------
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const esc =(s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 function imageUrl(raw) {
   try {
@@ -416,6 +623,7 @@ a.bm.shake{animation:shake .45s}@keyframes shake{20%,60%{transform:translateX(-6
 details{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}summary{display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600;color:var(--accent);list-style:none}summary::-webkit-details-marker{display:none}
 summary::before{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .2s}details[open] summary::before{transform:rotate(45deg)}details>div{padding-top:12px}
 .foot{margin-top:28px;text-align:center}
+code{font:13px ui-monospace,Menlo,monospace;background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:1px 6px;overflow-wrap:anywhere}
 @media (max-width:480px){h1{font-size:24px}.sec,.card{padding:18px}.logo{height:44px}.when{margin-left:0;width:100%}}
 @media (prefers-reduced-motion:reduce){.demo *,.hint svg,a.bm.shake,.steps>li.next::before{animation:none!important}.d-new{opacity:1}.d-cur,.d-ghost,.d-caret{display:none}}
 `;
@@ -523,6 +731,17 @@ ${seen ? `<p class="seen">你现在用的是 ${seen}</p>` : ""}
 <li><h3>核对，然后发布</h3><p>在打开的页面上核对标题、日期、封面和分类，选“原创”或“转载”，点“发布到官网”。</p><p class="muted">每台电脑第一次发布时要输入团队密码；勾选“记住这台电脑”后，一年内不用再输。</p></li>
 <li><h3>等页面显示“已发布”</h3><p>大约 2 分钟后，文章出现在网站上，英文网站上同时有 AI 翻译的英文版。</p></li>
 </ol>
+</section>
+<section class="sec">
+<div class="sec-head"><span class="badge">不用点书签</span><h2>Chrome 扩展：扫码登录就自动同步</h2><span class="when">试用中</span></div>
+<p>装了这个扩展，就不用再在文章页上点书签：用 Chrome 打开公众号后台、扫码登录后，扩展会把官网上还没有的新文章自动同步过去，完成后弹出通知。看起来像转载的文章不会自动发布，通知里会给出核对链接。</p>
+<ol class="steps">
+<li><h3>下载并解压</h3><p><a class="btn" href="/extension.zip">下载扩展（第 ${EXT_VERSION} 版）</a></p><p class="muted">解压出的文件夹放在一个固定的位置，以后不要删除或移动。</p></li>
+<li><h3>装进 Chrome</h3><p>在 Chrome 地址栏输入 <code>chrome://extensions</code> 并回车，打开右上角的“开发者模式”，点“加载已解压的扩展程序”，选刚才解压出的文件夹。</p><p class="muted">Edge 也可以：地址栏输入 <code>edge://extensions</code>，打开“开发人员模式”，其余一样。</p></li>
+<li><h3>输入团队密码</h3><p>点工具栏上的拼图图标，把“AWDPI 公众号同步”固定到工具栏，点它，输入团队密码。每个浏览器只需一次。</p></li>
+<li><h3>以后：扫码登录就行</h3><p>打开 <a href="https://mp.weixin.qq.com/" target="_blank" rel="noopener">mp.weixin.qq.com</a> 扫码登录。扩展会读取发表记录，把新文章逐篇在后台标签页里打开、读取、同步，然后关掉标签页。</p></li>
+</ol>
+<p class="muted">更新扩展：下载新版，解压后替换原来的文件夹，再在扩展程序页面点这个扩展的刷新按钮。扩展只读取发表记录和文章内容，不保存、也不发送公众号的登录信息。</p>
 </section>
 <section class="sec">
 <h2>注意</h2>
