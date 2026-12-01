@@ -396,7 +396,8 @@ async function extSubmit(event) {
     category: cat?.id || "", description, submittedAt: now, via: "extension", article: a,
   });
   const started = await dispatch(id, dryRun);
-  await put(`status/${id}.json`, { state: started ? "queued" : "waiting", title: a.title, url: derived.url, at: now });
+  // dryRun: the workflow's pending.sh must not pick up a test as a real submission if its run gets cancelled.
+  await put(`status/${id}.json`, { state: started ? "queued" : "waiting", title: a.title, url: derived.url, at: now, ...(dryRun ? { dryRun: true } : {}) });
   if (!dryRun && ARTICLE_KEY.test(key)) await put(`auto/${key}.json`, { id, slug: derived.slug, at: now });
   log("ext_submitted", { id, slug: derived.slug, category: cat?.id || null, source: suggestion?.source || null, started, dryRun });
   return json(200, { state: started ? "queued" : "waiting", status: `/status/${id}`, url: derived.url, category: cat?.zh || "", dryRun });

@@ -30,6 +30,8 @@ GitHub 工作流 wechat-import.yml
 | `import.mjs` | 导入程序，由工作流运行 |
 | `layout.mjs` | 让手机排版在网页上不错位 |
 | `status.sh` | 工作流写进度，编辑的进度页会显示 |
+| `pending.sh` | 工作流要导入哪些提交：启动它的那一篇，加上最近 3 天还在等的（GitHub 同一时间只让一次运行排队，后来的会把排队的取消，扩展一次提交好几篇时就会这样；所以每次运行都把被取消的一起导入） |
+| `import-queue.sh` | 工作流逐篇导入、每篇一个提交；某篇失败只影响它自己，进度页显示原因 |
 | `../../.github/workflows/wechat-import.yml` | 导入工作流 |
 
 ## 导入时做什么

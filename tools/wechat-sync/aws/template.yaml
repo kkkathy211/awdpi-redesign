@@ -175,6 +175,14 @@ Resources:
               - Effect: Allow
                 Action: [s3:GetObject, s3:PutObject]
                 Resource: !Sub '${Bucket.Arn}/status/*'
+              # pending.sh: find submissions whose runs GitHub cancelled (only one run may wait at a time).
+              - Sid: FindWaitingSubmissions
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt Bucket.Arn
+                Condition:
+                  StringLike:
+                    's3:prefix': status/*
               - Sid: TranslateStories
                 Effect: Allow
                 Action: bedrock:InvokeModel

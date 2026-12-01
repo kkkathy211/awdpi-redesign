@@ -1,6 +1,8 @@
-# Imports one WeChat article submitted through the internal form (tools/wechat-sync), commits it to main and
+# Imports WeChat articles submitted through the internal form (tools/wechat-sync), commits them to main and
 # publishes the site. The form starts this workflow with the submission id; an admin can also start it by hand
 # from the Actions tab (dry run: import and check the build without committing).
+# GitHub keeps only one pending run in the concurrency group below and cancels the others, so each run also imports
+# every other submission still waiting (pending.sh): articles sent in a burst by the Chrome extension are not lost.
 name: Import WeChat article
 
 on:
@@ -58,38 +60,39 @@ jobs:
           cache-dependency-path: tools/wechat-sync/package-lock.json
       - name: Install the importer
         run: npm ci --prefix tools/wechat-sync --omit=dev --no-audit --no-fund
-      - name: Download the submission
-        run: aws s3 cp "s3://$BUCKET/inbox/$ID.json" "$RUNNER_TEMP/submission.json" --only-show-errors
+      - name: Find the submissions to import
+        run: |
+          git rev-parse HEAD > "$RUNNER_TEMP/start"
+          tools/wechat-sync/pending.sh | tee "$RUNNER_TEMP/ids"
+      # One commit per article; one that fails is reported on its own progress page and the others go on.
       - name: Import
-        run: node tools/wechat-sync/import.mjs "$RUNNER_TEMP/submission.json" . "$RUNNER_TEMP/result.json"
-      # English version (tools/wechat-sync/translate.mjs): this article, then up to 20 older ones still without one.
+        run: tools/wechat-sync/import-queue.sh
+      # English versions (tools/wechat-sync/translate.mjs): these articles, then up to 20 older ones still without one.
       # A failure here does not stop the import; the English site shows the Chinese text until a later run.
       - name: Translate into English
         continue-on-error: true
         run: |
-          node tools/wechat-sync/translate.mjs . --slugs "$(jq -r .slug "$RUNNER_TEMP/result.json")" --redo --concurrency 2
-          node tools/wechat-sync/translate.mjs . --limit 20 --concurrency 4
+          slugs=$(while read -r id; do jq -r .slug "$RUNNER_TEMP/$id/result.json"; done < "$RUNNER_TEMP/done" | paste -sd, -)
+          node tools/wechat-sync/translate.mjs . --slugs "$slugs" --redo --concurrency 2 || echo "::warning::Translating the new articles failed"
+          node tools/wechat-sync/translate.mjs . --limit 20 --concurrency 4 || echo "::warning::Translating older articles failed"
+          git add -A content
+          git diff --cached --quiet || git commit -q -m "English versions of stories from WeChat"
       - name: Install Hugo
         run: |
           wget -q -O "$RUNNER_TEMP/hugo.deb" "https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}/hugo_extended_${HUGO_VERSION}_linux-amd64.deb"
           sudo dpkg -i "$RUNNER_TEMP/hugo.deb" >/dev/null
       - name: Check that the site builds
         run: hugo --renderToMemory --quiet
-      - name: Commit and push
+      - name: Push
         id: commit
         if: env.DRY_RUN != 'true'
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A content static
-          if git diff --cached --quiet; then
-            echo "Nothing changed: the article is already on the site as it is."
+          if [[ "$(git rev-parse HEAD)" == "$(cat "$RUNNER_TEMP/start")" ]]; then
+            echo "Nothing changed: the articles are already on the site as they are."
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          git diff --cached --stat | tail -3
-          title=$(jq -r .title "$RUNNER_TEMP/result.json")
-          git commit -q -m "Story from WeChat: $title" -m "Submission $ID"
+          git log --oneline "$(cat "$RUNNER_TEMP/start")..HEAD"
           pushed=false
           for attempt in 1 2 3; do
             if git pull -q --rebase origin main && git push -q origin HEAD:main; then pushed=true; break; fi
@@ -105,9 +108,17 @@ jobs:
         run: gh workflow run deploy.yml --ref main
       - name: Report success
         run: |
-          tools/wechat-sync/status.sh published "$(jq -c --arg dry "$DRY_RUN" '{url, title, replaced, imagesFailed, dryRun: ($dry == "true")}' "$RUNNER_TEMP/result.json")"
+          while read -r id <&3; do
+            ID=$id tools/wechat-sync/status.sh published "$(jq -c --arg dry "$DRY_RUN" '{url, title, replaced, imagesFailed, dryRun: ($dry == "true")}' "$RUNNER_TEMP/$id/result.json")"
+          done 3< "$RUNNER_TEMP/done"
+      # A step after the import failed (build check, push): every imported article is reported as failed. Articles
+      # already reported by import-queue.sh keep their own message.
       - name: Report failure
         if: failure()
         run: |
-          message=$(jq -r '.message // empty' "$RUNNER_TEMP/result.json" 2>/dev/null || true)
-          tools/wechat-sync/status.sh failed "$(jq -nc --arg m "${message:-导入时出错}" '{message: $m}')"
+          ids=$(cat "$RUNNER_TEMP/done" 2>/dev/null || true)
+          for id in ${ids:-$ID}; do
+            state=$(aws s3 cp "s3://$BUCKET/status/$id.json" - 2>/dev/null | jq -r '.state // empty' || true)
+            [[ "$state" == "failed" ]] && continue
+            ID=$id tools/wechat-sync/status.sh failed '{"message":"导入时出错"}'
+          done
