@@ -24,17 +24,12 @@ const days = (n) => n * 86400 * 1000;
 
 // ---------- the sync form ----------
 async function api(path, body) {
-  const { token } = await load("token");
   const r = await fetch(ENDPOINT + path, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
   const data = await r.json().catch(() => ({}));
-  if (r.status === 401 && path !== "/ext/login") {
-    await save({ token: "" });
-    throw new Error("团队密码已经更换，请点工具栏上的 AWDPI 图标，重新输入团队密码。");
-  }
   if (!r.ok && !data.state) throw new Error(data.error || `同步表单返回 ${r.status}`);
   if (data.version) await save({ latest: data.version });
   return data;
@@ -124,14 +119,10 @@ async function run(tabId, opts = {}) {
 }
 
 async function check(tabId, { reason = "page", force = false, dryRun = false, login = "" } = {}) {
-  const st = await load("token", "lastRun", "runningSince", "lastLogin", "handled", "reports");
+  const st = await load("lastRun", "runningSince", "lastLogin", "handled", "reports");
   const newLogin = Boolean(login) && login !== st.lastLogin;
   if (st.runningSince && Date.now() - st.runningSince < 10 * 60 * 1000) return { skipped: "running" };
   if (!force && !newLogin && Date.now() - (st.lastRun || 0) < GAP_MS) return { skipped: "recent" };
-  if (!st.token) {
-    notify("AWDPI 公众号同步还没有设置", "点浏览器工具栏上的 AWDPI 图标，输入团队密码。");
-    return { skipped: "setup" };
-  }
   await save({ runningSince: Date.now(), lastRun: Date.now(), ...(login ? { lastLogin: login } : {}) });
   const handled = st.handled || {};
   const report = { at: Date.now(), reason, dryRun, checked: 0, done: [], held: [], failed: [], error: "" };
@@ -264,22 +255,6 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     run(sender.tab.id, { reason: "page", login: msg.login }).catch(() => {});
     return undefined;
   }
-  if (msg?.type === "login") {
-    api("/ext/login", { password: String(msg.password || "") })
-      .then(async (d) => {
-        if (!d.token) throw new Error(d.error || "团队密码不对。");
-        await save({ token: d.token });
-        const tab = await backendTab();
-        if (tab) run(tab.id, { reason: "manual", force: true }).catch(() => {});
-        reply({ ok: true });
-      })
-      .catch((e) => reply({ error: e.message }));
-    return true;
-  }
-  if (msg?.type === "logout") {
-    save({ token: "" }).then(() => reply({ ok: true }));
-    return true;
-  }
   if (msg?.type === "run") {
     backendTab().then((tab) => {
       if (!tab) return reply({ error: "请先在 Chrome 里打开公众号后台（mp.weixin.qq.com）并扫码登录。" });
@@ -304,7 +279,7 @@ chrome.notifications.onClicked.addListener((id) => {
 
 const setup = () => {
   chrome.alarms.create("recheck", { periodInMinutes: 5 });
-  save({ runningSince: 0 });
+  save({ runningSince: 0, token: "" }); // token: left by versions before 1.0.3, which needed the team password
   badge();
 };
 chrome.runtime.onInstalled.addListener(setup);

@@ -41,10 +41,7 @@ function reportItem(r) {
 }
 
 async function render() {
-  const s = await chrome.storage.local.get(["token", "reports", "handled", "runningSince", "latest"]);
-  $("setup").hidden = Boolean(s.token);
-  $("main").hidden = !s.token;
-  if (!s.token) return;
+  const s = await chrome.storage.local.get(["reports", "handled", "runningSince", "latest"]);
 
   const busy = Boolean(s.runningSince) && Date.now() - s.runningSince < 10 * 60 * 1000;
   $("busy").hidden = !busy;
@@ -52,7 +49,7 @@ async function render() {
   $("drybtn").disabled = busy;
 
   if (s.latest && newer(s.latest, VERSION)) {
-    $("update").replaceChildren(`有新版本（第 ${s.latest} 版）。请到 `, link(`${ENDPOINT}/`, "同步表单首页"), " 下载，在扩展程序页面移除这个旧版，把新的 zip 拖进去，再输入一次团队密码。");
+    $("update").replaceChildren(`有新版本（第 ${s.latest} 版）。请到 `, link(`${ENDPOINT}/`, "同步表单首页"), " 下载，在扩展程序页面移除这个旧版，把新的 zip 拖进去。");
     $("update").hidden = false;
   }
 
@@ -63,21 +60,6 @@ async function render() {
   const reports = s.reports || [];
   if (reports.length) $("reports").replaceChildren(...reports.slice(0, 8).map(reportItem));
 }
-
-$("loginform").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  $("loginbtn").disabled = true;
-  $("loginerr").hidden = true;
-  const r = await chrome.runtime.sendMessage({ type: "login", password: $("pw").value });
-  $("loginbtn").disabled = false;
-  if (r?.error) {
-    $("loginerr").textContent = r.error;
-    $("loginerr").hidden = false;
-  } else {
-    $("pw").value = "";
-    render();
-  }
-});
 
 async function start(dryRun) {
   $("runerr").hidden = true;
@@ -93,10 +75,6 @@ async function start(dryRun) {
 }
 $("runbtn").addEventListener("click", () => start(false));
 $("drybtn").addEventListener("click", () => start(true));
-$("logoutbtn").addEventListener("click", async () => {
-  await chrome.runtime.sendMessage({ type: "logout" });
-  render();
-});
 
 chrome.storage.onChanged.addListener(render);
 render();

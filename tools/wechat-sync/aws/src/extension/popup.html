@@ -20,7 +20,6 @@ a{color:var(--accent)}
 button{font:inherit;font-weight:700;padding:7px 16px;border-radius:999px;border:0;background:var(--coral);color:#26180e;cursor:pointer}
 button:disabled{opacity:.5;cursor:default}
 button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:600;padding:4px 12px}
-input{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);margin-bottom:8px}
 .row{display:flex;align-items:center;gap:10px;margin:10px 0}
 .muted{color:var(--muted);font-size:12px}
 .err{color:var(--err)}
@@ -42,13 +41,7 @@ details p{margin:8px 0}
 <main>
 <header><img src="icon48.png" alt=""><div><strong>AWDPI 公众号同步</strong><span id="ver"></span></div></header>
 
-<section id="setup" hidden>
-<p>第一次使用：输入团队密码（就是同步表单的那个密码）。每个浏览器只需输入一次。</p>
-<form id="loginform"><input type="password" id="pw" placeholder="团队密码" autocomplete="current-password" required><button type="submit" id="loginbtn">保存</button></form>
-<p id="loginerr" class="err" hidden></p>
-</section>
-
-<section id="main" hidden>
+<section id="main">
 <p id="update" class="note" hidden></p>
 <p>扫码登录 <a href="https://mp.weixin.qq.com/" target="_blank" rel="noopener">公众号后台</a> 后，新文章会自动同步到官网，完成后弹出通知。</p>
 <div class="row"><button type="button" id="runbtn">立即检查</button><span id="busy" class="muted" hidden>正在检查，文章会在后台标签页里打开再自动关掉……</span></div>
@@ -59,7 +52,6 @@ details p{margin:8px 0}
 <details>
 <summary>更多</summary>
 <p><button type="button" class="ghost" id="drybtn">试运行</button> 读取最新的一篇，完整走一遍导入流程，但不发布到官网。</p>
-<p><button type="button" class="ghost" id="logoutbtn">退出</button> 清除这个浏览器保存的登录凭证。</p>
 <p class="muted">扩展只读取 AWDPI 公众号的发表记录和文章内容，不保存、也不发送公众号的登录信息。</p>
 </details>
 </section>

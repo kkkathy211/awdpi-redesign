@@ -2,7 +2,7 @@ AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: >
   WeChat article sync for the AWDPI website, in eu-north-1. The bookmarklet posts an article to this API, an editor
-  confirms it with the team password, and the website repository's wechat-import workflow imports it.
+  confirms it (no password; publishing is capped per day), and the website repository's wechat-import workflow imports it.
   Deployed by an admin from tools/wechat-sync/aws (see the README there).
 
 Parameters:
@@ -57,6 +57,10 @@ Resources:
             Status: Enabled
             Prefix: status/
             ExpirationInDays: 90
+          - Id: daily-counts
+            Status: Enabled
+            Prefix: limits/
+            ExpirationInDays: 7
 
   BucketPolicy:
     Type: AWS::S3::BucketPolicy
@@ -109,7 +113,6 @@ Resources:
           WORKFLOW: !Ref Workflow
           ALLOWED_BIZ: !Ref AllowedBiz
           SITE_URL: !Ref SiteUrl
-          PASSWORD_PARAM: /awdpi/wechat-sync/password
           TOKEN_PARAM: /awdpi/wechat-sync/github-token
       Policies:
         - Statement:
@@ -121,6 +124,7 @@ Resources:
                 - !Sub '${Bucket.Arn}/inbox/*'
                 - !Sub '${Bucket.Arn}/status/*'
                 - !Sub '${Bucket.Arn}/auto/*'
+                - !Sub '${Bucket.Arn}/limits/*'
             - Sid: ListForNotFound
               Effect: Allow
               Action: s3:ListBucket
@@ -132,7 +136,7 @@ Resources:
             - Sid: Secrets
               Effect: Allow
               Action: ssm:GetParameter
-              Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/awdpi/wechat-sync/*
+              Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/awdpi/wechat-sync/github-token
       Events:
         Root:
           Type: HttpApi

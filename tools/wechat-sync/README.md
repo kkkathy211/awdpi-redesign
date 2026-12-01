@@ -6,7 +6,7 @@
 编辑的浏览器（公众号文章页）
   └─ 书签“同步到官网”：读取标题、发布时间、封面和正文，提交到内部表单
 内部表单（AWS 斯德哥尔摩，堆栈 awdpi-wechat-sync）
-  └─ 编辑核对信息，确认分类（AI 预先选好），选原创或转载，输入团队密码 → 存入 S3，启动 GitHub 工作流
+  └─ 编辑核对信息，确认分类（AI 预先选好），选原创或转载（没有密码，每天最多发布 20 篇）→ 存入 S3，启动 GitHub 工作流
 GitHub 工作流 wechat-import.yml
   └─ 下载图片并转成 WebP，清理正文，生成 content/stories/<名称>.html，翻译成英文（content/stories-en/），检查网站能生成，提交到 main，发布网站
 ```
@@ -48,7 +48,7 @@ GitHub 工作流 wechat-import.yml
 
 ## Chrome 扩展：扫码登录就自动同步
 
-不想每篇点书签的话，装这个扩展。编辑用 Chrome 扫码登录公众号后台后，扩展自动把官网上还没有的新文章同步过去，不用再点任何东西。安装说明在表单首页上（下载 `/extension.zip`，在 `chrome://extensions` 打开开发者模式，把 zip 直接拖进去，点扩展图标输入一次团队密码；拖不进去或用 Edge 时，解压后点“加载已解压的扩展程序”）。zip 里的文件必须放在最外层，不能套文件夹：Chrome 拖入安装只在最外层找 `manifest.json`，找不到就报“Could not unzip extension for install”。
+不想每篇点书签的话，装这个扩展。编辑用 Chrome 扫码登录公众号后台后，扩展自动把官网上还没有的新文章同步过去，不用再点任何东西。安装说明在表单首页上（下载 `/extension.zip`，在 `chrome://extensions` 打开开发者模式，把 zip 直接拖进去；拖不进去或用 Edge 时，解压后点“加载已解压的扩展程序”）。zip 里的文件必须放在最外层，不能套文件夹：Chrome 拖入安装只在最外层找 `manifest.json`，找不到就报“Could not unzip extension for install”。
 
 为什么这样做：微信没有接口能读群发的文章（`freepublish` 只返回没开群发通知的，而且 2025 年 7 月起只给企业认证账号用），服务器打开文章页会被微信的验证拦住。所以文章只能在编辑自己的浏览器里读。每篇文章发出去之前一定有人扫码登录了后台，扩展就借这次登录，不需要也不做“保持登录”。
 
@@ -61,7 +61,7 @@ GitHub 工作流 wechat-import.yml
 4. 交给表单 `/ext/submit`：没有转载迹象（`reprint.mjs`：“以下文章来源于”卡片，或正文写着转载自等）、分类能自动选出（栏目规则或 AI）的，直接发布（和核对页提交一样进 `inbox/`、启动导入工作流），并在 `auto/<__biz>-<mid>-<idx>.json` 留记录，免得网站还在生成时又发一次。可能是转载的、或 AI 没选出分类的，存成草稿，扩展通知编辑打开 `/review/<编号>`（就是平时的核对页）确认后再发。
 5. 完成后弹出通知：提交了哪几篇、哪几篇要核对、哪几篇没读到。扫码登录后第一次检查即使没有新文章也会通知一次。
 
-扩展不保存、也不发送公众号的登录信息；交给表单的只有文章内容，和书签一样。扩展用团队密码换一个一年有效的签名令牌（`/ext/login`，和“记住这台电脑”同一个密钥），换密码后所有扩展都要重新输入。
+扩展不保存、也不发送公众号的登录信息；交给表单的只有文章内容，和书签一样。扩展不需要密码，`/ext/known` 和 `/ext/submit` 不做身份验证（见下面“没有密码”）。
 
 可能出的问题：
 
@@ -69,7 +69,7 @@ GitHub 工作流 wechat-import.yml
 - 发表记录接口是后台网页内部用的，微信没有公开，改版就可能失效。失效时扩展会通知“没有读到发表记录”，先用书签同步，再改 `backend.js`。
 - 用手机“订阅号助手”或定时群发发出的文章，等下次有人在装了扩展的电脑上登录后台时同步。
 
-修改扩展：改 `aws/src/extension/` 里的文件，提高 `manifest.json` 的 `version`，重新部署堆栈。扩展会在弹窗里提示有新版本，编辑到表单首页下载新版，在扩展程序页面移除旧版、装新版、再输入一次团队密码。改了 `bookmarklet.js` 的话，确认 `index.mjs` 的 `readerSource()` 还能从中生成 `reader.js`（不能的话下载 `/extension.zip` 时会报错）。扩展弹窗的“更多 → 试运行”会读最新的一篇，走完导入流程但不发布（工作流的 dry run），可以用来检查整条链路。
+修改扩展：改 `aws/src/extension/` 里的文件，提高 `manifest.json` 的 `version`，重新部署堆栈。扩展会在弹窗里提示有新版本，编辑到表单首页下载新版，在扩展程序页面移除旧版、装新版。改了 `bookmarklet.js` 的话，确认 `index.mjs` 的 `readerSource()` 还能从中生成 `reader.js`（不能的话下载 `/extension.zip` 时会报错）。扩展弹窗的“更多 → 试运行”会读最新的一篇，走完导入流程但不发布（工作流的 dry run），可以用来检查整条链路。
 
 ## 英文版
 
@@ -99,12 +99,14 @@ cd tools/wechat-sync/aws
 SAM_CLI_TELEMETRY=0 AWS_PROFILE=awdpi sam deploy
 ```
 
-团队密码存在 SSM 参数 `/awdpi/wechat-sync/password`（SecureString）。每台电脑第一次提交时输入一次；勾选"记住这台电脑"后，浏览器保存一个一年有效的签名 Cookie（`awdpi_sync`，HttpOnly、SameSite=Lax），这台电脑上的核对页就不再显示密码框。签名用当前密码生成，所以**更换密码后，所有记住的电脑都要重新输入一次**。在核对页点"不是你自己的电脑？"（`/forget`）可以让某台电脑忘记。查看或更换：
+### 没有密码
 
-```bash
-aws ssm get-parameter --profile awdpi --region eu-north-1 --name /awdpi/wechat-sync/password --with-decryption --query Parameter.Value --output text
-aws ssm put-parameter --profile awdpi --region eu-north-1 --name /awdpi/wechat-sync/password --type SecureString --overwrite --value '新密码'
-```
+2026-12-01 起，按团队的要求，书签、核对页和扩展都不再需要团队密码（SSM 里的 `/awdpi/wechat-sync/password` 已删除，“记住这台电脑”和 `/ext/login` 也一起去掉了）。代价是：知道表单网址的人都能伪造一篇“公众号文章”发到官网，服务器没法向微信核实。所以：
+
+- 表单网址只发给负责公众号的同事，不放进公开仓库（扩展里的网址是下载时由表单填进去的）。
+- 每天（北京时间）最多发布 20 篇（`index.mjs` 的 `DAILY_LIMIT`，计数在 S3 的 `limits/<日期>.json`，7 天后删除）。超过后书签和扩展都会提示“达到每天的上限”，转到核对页的草稿不算。
+- 发出去的内容都在 git 里，有问题按下面“从网站上删掉一篇”撤回。
+- 发现被人乱发时，可以先在 AWS 控制台把 API 的限流调成 0，或者删掉 GitHub 令牌（`/awdpi/wechat-sync/github-token`），提交就只会存下来、不会发布。
 
 表单启动工作流用的 GitHub 令牌存在 `/awdpi/wechat-sync/github-token`（SecureString）。令牌只需要这个仓库的 Actions 读写权限。没有令牌或令牌失效时，提交仍会保存，进度页显示"已收到，管理员会手动处理"，管理员在 Actions 页面手动运行 "Import WeChat article"，填进度页底部的编号即可。改动后最多 5 分钟生效。
 
@@ -136,6 +138,6 @@ node import-drafts.mjs ../.. 草稿目录 报告.json
 
 从网站上删掉一篇同步过来的文章：删除 `content/stories/<名称>.html`、它的英文版 `content/stories-en/<名称>.html` 和 `static/media/stories/<名称>/`，提交到 main。`shared/` 里的图片可能还有其他文章在用，不要删。
 
-数据保存：核对前的草稿 2 天后自动删除，提交的文章和进度 90 天后自动删除，都在 S3 桶 `awdpi-wechat-sync-<账号>`（eu-north-1）。扩展发布的文章在 `auto/` 留一条记录（提交编号、文章名称和时间，不含内容），不自动删除。日志不记录文章内容和密码，保留 30 天。
+数据保存：核对前的草稿 2 天后自动删除，提交的文章和进度 90 天后自动删除，都在 S3 桶 `awdpi-wechat-sync-<账号>`（eu-north-1）。扩展发布的文章在 `auto/` 留一条记录（提交编号、文章名称和时间，不含内容），不自动删除。日志不记录文章内容，保留 30 天。
 
 仓库换了所有者或名称（例如转到组织下）时，要改：`aws/template.yaml` 的 `Repository` 和 `GitHubSubject`（用 `gh api repos/<所有者>/<仓库>/actions/oidc/customization/sub` 查新的前缀），工作流里的 `SITE_URL`（网站地址变了的话）和堆栈的 `SiteUrl`，然后重新部署堆栈，并重新生成 GitHub 令牌。网站正式上线、地址改成 awdpi.org 时，也要改 `SiteUrl` 和工作流的 `SITE_URL`。

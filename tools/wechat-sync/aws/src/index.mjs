@@ -1,19 +1,18 @@
 // Internal form for syncing WeChat articles to the website.
 //   GET  /                     install page with the bookmark and instructions
 //   POST /capture              the bookmark posts the open article here; keeps it as a draft, shows the confirm form
-//   POST /submit               team password + original/reprint choice + category; queues the import and starts the workflow
+//   POST /submit               original/reprint choice + category; queues the import and starts the workflow
 //   GET  /status/<id>          progress page
 //   GET  /status/<id>/data     progress as JSON (written by the GitHub workflow)
-//   GET  /session              whether this computer is remembered (the form then hides the password field)
-//   GET  /forget               forget this computer
 //   GET  /review/<id>          the confirm form for an article the Chrome extension held back (possible reprint)
 //   GET  /extension.zip        the Chrome extension (src/extension/) with this address filled in
-//   POST /ext/login            the extension trades the team password for a signed token (once per browser)
 //   POST /ext/known            the extension asks which articles the website already has
 //   POST /ext/submit           the extension sends one article: published straight away, or held for /review
 // The confirm form suggests a category with a model on Bedrock (classify.mjs); the categories are read from
 // data/story_categories.json in the website repository. Article text is never logged. Drafts expire after 2 days, submissions and progress after 90 (bucket lifecycle).
-import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+// There is no password (removed on 2026-12-01 at the team's request): anyone with this address can publish, so
+// publishing is capped at DAILY_LIMIT articles a day and the address is only given to the editors.
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import zlib from "node:zlib";
 import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
@@ -25,7 +24,7 @@ import { reprintSign } from "./reprint.mjs";
 const s3 = new S3Client({});
 const ssm = new SSMClient({});
 const bedrock = new BedrockRuntimeClient({ maxAttempts: 2 });
-const { BUCKET, REPO, WORKFLOW, SITE_URL, PASSWORD_PARAM, TOKEN_PARAM } = process.env;
+const { BUCKET, REPO, WORKFLOW, SITE_URL, TOKEN_PARAM } = process.env;
 const ALLOWED_BIZ = (process.env.ALLOWED_BIZ || "").split(",").map((s) => s.trim()).filter(Boolean);
 const MAX_BODY = 5.5 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -172,45 +171,21 @@ async function storyExists(slug) {
   return found.some(Boolean);
 }
 
-async function checkPassword(given) {
-  const expected = await param(PASSWORD_PARAM);
-  if (!expected || !given) return false;
-  const h = (s) => createHash("sha256").update(s).digest();
-  return timingSafeEqual(h(given), h(expected));
-}
-
-// ---------- remembered computers ----------
-// After the team password is entered once with "记住这台电脑", the browser keeps a signed cookie for a year and the
-// form no longer asks for the password on that computer. The signature is keyed on the current password, so changing
-// the password forgets every computer. SameSite=Lax: another website cannot make the browser submit with the cookie.
-const REMEMBER_COOKIE = "awdpi_sync";
-const REMEMBER_DAYS = 365;
-async function rememberKey() {
-  const pw = await param(PASSWORD_PARAM);
-  return pw ? createHash("sha256").update(`awdpi-sync-remember:${pw}`).digest() : null;
-}
-async function rememberCookie() {
-  const exp = Math.floor(Date.now() / 1000) + REMEMBER_DAYS * 86400;
-  const sig = createHmac("sha256", await rememberKey()).update(String(exp)).digest("base64url");
-  return `${REMEMBER_COOKIE}=${exp}.${sig}; Max-Age=${REMEMBER_DAYS * 86400}; Path=/; Secure; HttpOnly; SameSite=Lax`;
-}
-const FORGET_COOKIE = `${REMEMBER_COOKIE}=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax`;
-function cookie(event, name) {
-  const all = [...(event.cookies || []), ...String(event.headers?.cookie || "").split(";")];
-  for (const c of all) {
-    const i = c.indexOf("=");
-    if (i > 0 && c.slice(0, i).trim() === name) return c.slice(i + 1).trim();
+// ---------- daily limit ----------
+// Nothing asks for a password, so a daily cap (Beijing date) keeps someone who has the address from flooding the
+// website. A count per day in limits/ (expires after a week); two submissions at the same moment may both pass.
+const DAILY_LIMIT = 20;
+const LIMIT_MESSAGE = `今天已经发布了 ${DAILY_LIMIT} 篇文章，达到每天的上限。请明天再试，或联系网站管理员。`;
+async function withinDailyLimit() {
+  const day = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  const key = `limits/${day}.json`;
+  const n = (await get(key))?.n || 0;
+  if (n >= DAILY_LIMIT) {
+    log("daily_limit", { day });
+    return false;
   }
-  return "";
-}
-async function remembered(event) {
-  const m = cookie(event, REMEMBER_COOKIE).match(/^(\d+)\.([A-Za-z0-9_-]+)$/);
-  if (!m || Number(m[1]) < Date.now() / 1000) return false;
-  const key = await rememberKey();
-  if (!key) return false;
-  const expected = createHmac("sha256", key).update(m[1]).digest();
-  const given = Buffer.from(m[2], "base64url");
-  return given.length === expected.length && timingSafeEqual(given, expected);
+  await put(key, { n: n + 1 });
+  return true;
 }
 
 async function dispatch(id, dryRun = false) {
@@ -282,12 +257,7 @@ export async function handler(event) {
     if (method === "GET" && path === "/") return html(200, ...installPage(endpoint, event.headers?.["user-agent"] || ""));
     if (method === "POST" && path === "/capture") return await capture(event);
     if (method === "POST" && path === "/submit") return await submit(event);
-    if (method === "GET" && path === "/session") return json(200, { remembered: await remembered(event) });
-    if (method === "GET" && path === "/forget") {
-      return { ...html(200, message("已经忘记这台电脑", "下次在这台电脑上同步文章时，需要重新输入团队密码。")), cookies: [FORGET_COOKIE] };
-    }
     if (method === "GET" && path === "/extension.zip") return extensionZip(endpoint);
-    if (method === "POST" && path === "/ext/login") return await extLogin(event);
     if (method === "POST" && path === "/ext/known") return await extKnown(event);
     if (method === "POST" && path === "/ext/submit") return await extSubmit(event);
     if (method === "GET" && (m = path.match(/^\/review\/([0-9a-f-]{36})$/)) && UUID.test(m[1])) return await review(m[1]);
@@ -343,13 +313,11 @@ async function submit(event) {
   if (origin === "reprint" && !authorised) errors.push("转载或改编的文章，要先取得原作者或原公众号的授权，再勾选确认。");
   // Without the category list (GitHub unreachable) the article is imported without a category.
   if (cats.length && !cats.some((c) => c.id === category)) errors.push("请选择分类。");
-  const known = await remembered(event);
-  const remember = form.get("remember") === "yes";
-  if (!known && !(await checkPassword(form.get("password") || ""))) errors.push("团队密码不对。");
   if (errors.length) {
     log("submit_rejected", { id, count: errors.length });
-    return html(400, ...formPage({ id, article: draft.article, d: draft, already: null, errors, origin, authorised, category, cats, remember }));
+    return html(400, ...formPage({ id, article: draft.article, d: draft, already: null, errors, origin, authorised, category, cats }));
   }
+  if (!(await withinDailyLimit())) return html(429, message("今天发布的文章已经够多了", LIMIT_MESSAGE));
   const now = new Date().toISOString();
   await put(`inbox/${id}.json`, {
     id, slug: draft.slug, date: draft.date, url: draft.url, origin, authorised, category, description: draft.description || "",
@@ -357,10 +325,8 @@ async function submit(event) {
   });
   const started = await dispatch(id);
   await put(`status/${id}.json`, { state: started ? "queued" : "waiting", title: draft.article.title, url: draft.url, at: now });
-  log("submitted", { id, slug: draft.slug, category, aiCategory: draft.suggestion?.category || null, started, remembered: known });
-  const done = { statusCode: 303, headers: { Location: `/status/${id}` }, body: "" };
-  if (!known && remember) done.cookies = [await rememberCookie()];
-  return done;
+  log("submitted", { id, slug: draft.slug, category, aiCategory: draft.suggestion?.category || null, started });
+  return { statusCode: 303, headers: { Location: `/status/${id}` }, body: "" };
 }
 
 // ---------- Chrome extension ----------
@@ -372,25 +338,8 @@ async function submit(event) {
 // Each published article leaves a marker in auto/, so it is not sent twice while the website is still being built.
 const EXT_DIR = new URL("./extension/", import.meta.url);
 const EXT_VERSION = JSON.parse(fs.readFileSync(new URL("manifest.json", EXT_DIR), "utf8")).version;
-const EXT_DAYS = 365;
 const ARTICLE_KEY = /^[A-Za-z0-9+/=]{8,40}-\d{1,12}-\d{1,3}$/; // <__biz>-<mid>-<idx>
 
-// The extension's login: like the remember-this-computer cookie (keyed on the team password, so changing the
-// password logs every extension out), but sent as a bearer token.
-async function extToken() {
-  const exp = Math.floor(Date.now() / 1000) + EXT_DAYS * 86400;
-  const sig = createHmac("sha256", await rememberKey()).update(`ext:${exp}`).digest("base64url");
-  return `${exp}.${sig}`;
-}
-async function extAuthorised(event) {
-  const m = String(event.headers?.authorization || "").match(/^Bearer (\d+)\.([A-Za-z0-9_-]+)$/);
-  if (!m || Number(m[1]) < Date.now() / 1000) return false;
-  const key = await rememberKey();
-  if (!key) return false;
-  const expected = createHmac("sha256", key).update(`ext:${m[1]}`).digest();
-  const given = Buffer.from(m[2], "base64url");
-  return given.length === expected.length && timingSafeEqual(given, expected);
-}
 function bodyJson(event) {
   try {
     return JSON.parse(bodyText(event));
@@ -399,19 +348,9 @@ function bodyJson(event) {
   }
 }
 
-async function extLogin(event) {
-  if (!(await checkPassword(String(bodyJson(event)?.password || "")))) {
-    log("ext_login_rejected");
-    return json(401, { error: "团队密码不对。" });
-  }
-  log("ext_login");
-  return json(200, { token: await extToken(), version: EXT_VERSION });
-}
-
 // items: [{ key: "<biz>-<mid>-<idx>", title, ct }] -> the keys the website already has or is publishing.
 // Also says which accounts may be synced, so the extension leaves other 公众号 alone.
 async function extKnown(event) {
-  if (!(await extAuthorised(event))) return json(401, { error: "login" });
   const items = bodyJson(event)?.items;
   if (!Array.isArray(items) || items.length > 60) return json(400, { error: "items" });
   const known = [];
@@ -423,7 +362,6 @@ async function extKnown(event) {
 }
 
 async function extSubmit(event) {
-  if (!(await extAuthorised(event))) return json(401, { error: "login" });
   if (bodyText(event).length > MAX_BODY) return json(413, { state: "failed", message: "文章太长，请联系网站管理员手动添加。" });
   const b = bodyJson(event);
   const a = b?.article;
@@ -452,6 +390,7 @@ async function extSubmit(event) {
     log("ext_held", { id, slug: derived.slug, reprint: Boolean(sign) });
     return json(200, { state: "held", why: sign ? `可能是转载：${sign}` : "没能自动选出分类", review: `/review/${id}`, url: derived.url });
   }
+  if (!(await withinDailyLimit())) return json(429, { state: "failed", message: LIMIT_MESSAGE });
   await put(`inbox/${id}.json`, {
     id, slug: derived.slug, date: derived.date, url: derived.url, origin: "original", authorised: false,
     category: cat?.id || "", description, submittedAt: now, via: "extension", article: a,
@@ -587,7 +526,7 @@ p{margin:0 0 12px}.muted{color:var(--muted);font-size:14px}a{color:var(--accent)
 .title{font-size:20px;font-weight:600;line-height:1.4;margin:0 0 8px}dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:15px}dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
 .note{border-radius:14px;padding:12px 16px;margin:14px 0;font-size:15px}.warn{background:var(--warn-bg);color:var(--warn)}.note.ok{background:var(--sunk);border:1px solid var(--line);color:var(--ok)}.err{background:var(--err-bg);color:var(--err)}
 fieldset{border:0;padding:0;margin:0 0 16px}legend{font-weight:600;margin-bottom:8px}label.opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:14px;margin-bottom:8px;cursor:pointer}
-label.opt input{margin-top:6px;accent-color:var(--coral)}select,input[type=password]{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+label.opt input{margin-top:6px;accent-color:var(--coral)}select{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
 button,.btn{display:inline-block;font:inherit;font-weight:700;padding:11px 24px;border-radius:999px;border:0;background:var(--coral);color:#26180e;cursor:pointer;text-decoration:none;box-shadow:0 6px 18px rgba(255,110,79,.28)}
 button:hover,.btn:hover{background:var(--coral-h)}button.btn2{background:transparent;color:var(--ink);border:1.5px solid var(--ink);box-shadow:none;padding:8px 18px;font-size:15px}button.btn2:hover{background:var(--ink);color:var(--bg)}
 ol,ul{padding-left:22px;margin:0 0 12px}li{margin-bottom:6px}textarea{width:100%;height:76px;font:12px/1.4 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--bg);color:var(--ink);resize:vertical}
@@ -732,7 +671,7 @@ ${seen ? `<p class="seen">你现在用的是 ${seen}</p>` : ""}
 <ol class="steps">
 <li><h3>在电脑浏览器里打开文章</h3><p>在电脑微信里打开这篇公众号文章，点右上角的“…”，选“在默认浏览器中打开”。也可以把文章链接复制到浏览器的地址栏。</p></li>
 <li><h3>点${bar}上的“同步到官网”</h3><p>等文章完全显示出来再点。</p></li>
-<li><h3>核对，然后发布</h3><p>在打开的页面上核对标题、日期、封面和分类，选“原创”或“转载”，点“发布到官网”。</p><p class="muted">每台电脑第一次发布时要输入团队密码；勾选“记住这台电脑”后，一年内不用再输。</p></li>
+<li><h3>核对，然后发布</h3><p>在打开的页面上核对标题、日期、封面和分类，选“原创”或“转载”，点“发布到官网”。</p></li>
 <li><h3>等页面显示“已发布”</h3><p>大约 2 分钟后，文章出现在网站上，英文网站上同时有 AI 翻译的英文版。</p></li>
 </ol>
 </section>
@@ -742,10 +681,10 @@ ${seen ? `<p class="seen">你现在用的是 ${seen}</p>` : ""}
 <ol class="steps">
 <li><h3>下载扩展</h3><p><a class="btn" href="/extension.zip">下载扩展（第 ${EXT_VERSION} 版）</a></p><p class="muted">下载的是一个 zip 文件，不用解压。</p></li>
 <li><h3>拖进 Chrome</h3><p>在 Chrome 地址栏输入 <code>chrome://extensions</code> 并回车，打开右上角的“开发者模式”，把下载的 zip 文件直接拖到这个页面里。</p><p class="muted">拖进去没反应，或者用的是 Edge（<code>edge://extensions</code>，“开发人员模式”）：双击 zip 解压，把解压出的文件夹放在一个以后不会删除或移动的位置，点“加载已解压的扩展程序”，选这个文件夹。</p></li>
-<li><h3>输入团队密码</h3><p>点工具栏上的拼图图标，把“AWDPI 公众号同步”固定到工具栏，点它，输入团队密码。每个浏览器只需一次。</p></li>
+<li><h3>固定图标</h3><p>点工具栏上的拼图图标，把“AWDPI 公众号同步”固定到工具栏。以后点它可以看同步记录，或者手动检查一次。</p></li>
 <li><h3>以后：扫码登录就行</h3><p>打开 <a href="https://mp.weixin.qq.com/" target="_blank" rel="noopener">mp.weixin.qq.com</a> 扫码登录。扩展会读取发表记录，把新文章逐篇在后台标签页里打开、读取、同步，然后关掉标签页。</p></li>
 </ol>
-<p class="muted">更新扩展：在扩展程序页面移除旧版，再按上面第 2 步装新版，输入一次团队密码。扩展只读取发表记录和文章内容，不保存、也不发送公众号的登录信息。</p>
+<p class="muted">更新扩展：在扩展程序页面移除旧版，再按上面第 2 步装新版。扩展只读取发表记录和文章内容，不保存、也不发送公众号的登录信息。</p>
 </section>
 <section class="sec">
 <h2>注意</h2>
@@ -754,7 +693,7 @@ ${seen ? `<p class="seen">你现在用的是 ${seen}</p>` : ""}
 <li>转载或改编自别人的文章，要先取得原作者或原公众号的授权。</li>
 <li>文章发出后改过的，再同步一次，网站上的那篇会被替换。</li>
 <li>文章里的视频和音频不会同步，网站上会显示一个链接，指向公众号原文。</li>
-<li>团队密码请不要发到群里或其他公开的地方；公用电脑上不要勾选“记住这台电脑”。</li>
+<li>这个页面的网址只发给负责公众号的同事，不要发到群里或其他公开的地方：知道网址的人都能往官网发文章。每天最多发布 ${DAILY_LIMIT} 篇。</li>
 </ul>
 </section>
 <p class="muted foot">AWDPI 官网 · 公众号文章同步 · 书签第 ${BOOKMARK_VERSION} 版</p>
@@ -772,8 +711,7 @@ document.getElementById("copy").addEventListener("click", function () {
   return [layout("公众号文章同步到官网", body, nonce, script), nonce];
 }
 
-function formPage({ id, article: a, d, already, errors = [], origin, authorised, category, cats = [], remember = true }) {
-  const nonce = randomBytes(16).toString("base64");
+function formPage({ id, article: a, d, already, errors = [], origin, authorised, category, cats = [] }) {
   const cover = imageUrl(a.cover);
   const chosen = origin || (d.original && !d.hints.length ? "original" : "");
   const ai = d.suggestion;
@@ -811,20 +749,10 @@ ${cats.length ? `<p><label for="cat"><strong>分类</strong></label></p>
 ${cats.map((c) => `<option value="${esc(c.id)}"${c.id === pickedCat ? " selected" : ""}>${esc(c.zh)}</option>`).join("")}
 </select></p>
 <p class="muted">${aiCat ? `${ai.source === "rule" ? "按栏目名自动选好" : "AI 建议"}：${esc(aiCat.zh)}${ai.reason ? `（${esc(ai.reason)}）` : ""}。不对的话请改。` : "请选择这篇文章的分类。"}</p>` : ""}
-<div id="pwbox">
-<p><label for="pw"><strong>团队密码</strong></label></p>
-<p><input type="password" id="pw" name="password" autocomplete="current-password"></p>
-<label class="opt"><input type="checkbox" name="remember" value="yes"${remember ? " checked" : ""}><span>记住这台电脑：一年内在这台电脑上不用再输密码。公用电脑请不要勾选。</span></label>
-</div>
-<p id="known" class="note ok" hidden>这台电脑已经记住，不用输入密码。<a href="/forget">不是你自己的电脑？点这里让它忘记</a></p>
 <p><button type="submit">发布到官网</button></p>
 <p class="muted">提交后不能撤回；需要从网站上删掉的话，请联系网站管理员。</p>
 </form>`;
-  // A remembered computer does not need the password (the cookie itself is not readable from the page).
-  const script = `fetch("/session", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (s) {
-  if (s.remembered) { document.getElementById("pwbox").hidden = true; document.getElementById("known").hidden = false; }
-}).catch(function () {});`;
-  return [layout("同步到官网", body, nonce, script), nonce];
+  return [layout("同步到官网", body), ""];
 }
 
 function statusPage(id) {
