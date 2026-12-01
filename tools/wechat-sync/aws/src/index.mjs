@@ -530,13 +530,15 @@ function zip(files) {
 }
 
 let extensionCache = null;
+// Files sit at the top of the zip: Chrome's drag-and-drop install (developer mode) looks for
+// manifest.json there and otherwise fails with "Could not unzip extension for install".
 function extensionFiles(endpoint) {
   const files = fs.readdirSync(EXT_DIR).filter((n) => !n.startsWith(".")).sort().map((name) => {
     let data = fs.readFileSync(new URL(name, EXT_DIR));
     if (/\.(js|json|html)$/.test(name)) data = Buffer.from(data.toString("utf8").replaceAll("__ENDPOINT__", endpoint));
-    return { name: `awdpi-wechat-sync/${name}`, data };
+    return { name, data };
   });
-  files.push({ name: "awdpi-wechat-sync/reader.js", data: Buffer.from(readerSource()) });
+  files.push({ name: "reader.js", data: Buffer.from(readerSource()) });
   return files;
 }
 function extensionZip(endpoint) {
@@ -736,12 +738,12 @@ ${seen ? `<p class="seen">你现在用的是 ${seen}</p>` : ""}
 <div class="sec-head"><span class="badge">不用点书签</span><h2>Chrome 扩展：扫码登录就自动同步</h2><span class="when">试用中</span></div>
 <p>装了这个扩展，就不用再在文章页上点书签：用 Chrome 打开公众号后台、扫码登录后，扩展会把官网上还没有的新文章自动同步过去，完成后弹出通知。看起来像转载的文章不会自动发布，通知里会给出核对链接。</p>
 <ol class="steps">
-<li><h3>下载并解压</h3><p><a class="btn" href="/extension.zip">下载扩展（第 ${EXT_VERSION} 版）</a></p><p class="muted">解压出的文件夹放在一个固定的位置，以后不要删除或移动。</p></li>
-<li><h3>装进 Chrome</h3><p>在 Chrome 地址栏输入 <code>chrome://extensions</code> 并回车，打开右上角的“开发者模式”，点“加载已解压的扩展程序”，选刚才解压出的文件夹。</p><p class="muted">Edge 也可以：地址栏输入 <code>edge://extensions</code>，打开“开发人员模式”，其余一样。</p></li>
+<li><h3>下载扩展</h3><p><a class="btn" href="/extension.zip">下载扩展（第 ${EXT_VERSION} 版）</a></p><p class="muted">下载的是一个 zip 文件，不用解压。</p></li>
+<li><h3>拖进 Chrome</h3><p>在 Chrome 地址栏输入 <code>chrome://extensions</code> 并回车，打开右上角的“开发者模式”，把下载的 zip 文件直接拖到这个页面里。</p><p class="muted">拖进去没反应，或者用的是 Edge（<code>edge://extensions</code>，“开发人员模式”）：双击 zip 解压，把解压出的文件夹放在一个以后不会删除或移动的位置，点“加载已解压的扩展程序”，选这个文件夹。</p></li>
 <li><h3>输入团队密码</h3><p>点工具栏上的拼图图标，把“AWDPI 公众号同步”固定到工具栏，点它，输入团队密码。每个浏览器只需一次。</p></li>
 <li><h3>以后：扫码登录就行</h3><p>打开 <a href="https://mp.weixin.qq.com/" target="_blank" rel="noopener">mp.weixin.qq.com</a> 扫码登录。扩展会读取发表记录，把新文章逐篇在后台标签页里打开、读取、同步，然后关掉标签页。</p></li>
 </ol>
-<p class="muted">更新扩展：下载新版，解压后替换原来的文件夹，再在扩展程序页面点这个扩展的刷新按钮。扩展只读取发表记录和文章内容，不保存、也不发送公众号的登录信息。</p>
+<p class="muted">更新扩展：在扩展程序页面移除旧版，再按上面第 2 步装新版，输入一次团队密码。扩展只读取发表记录和文章内容，不保存、也不发送公众号的登录信息。</p>
 </section>
 <section class="sec">
 <h2>注意</h2>

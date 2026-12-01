@@ -52,7 +52,7 @@ async function render() {
   $("drybtn").disabled = busy;
 
   if (s.latest && newer(s.latest, VERSION)) {
-    $("update").replaceChildren(`有新版本（第 ${s.latest} 版）。请到 `, link(`${ENDPOINT}/`, "同步表单首页"), " 下载，替换原来的文件夹，再在扩展程序页面点刷新。");
+    $("update").replaceChildren(`有新版本（第 ${s.latest} 版）。请到 `, link(`${ENDPOINT}/`, "同步表单首页"), " 下载，在扩展程序页面移除这个旧版，把新的 zip 拖进去，再输入一次团队密码。");
     $("update").hidden = false;
   }
 
