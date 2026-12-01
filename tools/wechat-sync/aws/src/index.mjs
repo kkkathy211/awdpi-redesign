@@ -442,7 +442,9 @@ async function extSubmit(event) {
   const suggestion = await suggest(a, cats, rules);
   const description = cardText(a, suggestion);
   const cat = suggestion && cats.find((c) => c.id === suggestion.category);
-  const sign = reprintSign(a);
+  // The extension also passes on the backend's own 转载 mark (copyright_type 2), e.g. for an article reprinted with
+  // WeChat's 转载 button, whose page may not say so in the text.
+  const sign = reprintSign(a) || (b.reprint === true ? "公众号后台标为转载" : "");
   const id = randomUUID();
   const now = new Date().toISOString();
   if (sign || (cats.length && !cat)) {

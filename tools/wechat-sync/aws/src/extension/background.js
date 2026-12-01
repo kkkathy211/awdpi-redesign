@@ -6,6 +6,7 @@
 // sent anywhere; only the articles go to the form.
 // Runs: when a backend page loads (at most every 2 minutes), every 5 minutes while a backend tab is open, and from
 // the popup ("立即检查"). It only looks at the newest 30 sends and never at anything older than 60 days.
+// Only articles: 贴图 (picture posts), video and short-text posts are skipped.
 const ENDPOINT = "__ENDPOINT__";
 const SENDS_PER_PAGE = 10;
 const MAX_PAGES = 3;
@@ -43,7 +44,7 @@ async function api(path, body) {
 function keyOf(item) {
   try {
     const q = new URL(item.link).searchParams;
-    const biz = q.get("__biz");
+    const biz = q.get("__biz") || item.biz;
     const mid = q.get("mid") || item.mid;
     const idx = q.get("idx") || item.idx;
     return biz && mid && idx ? `${biz}-${mid}-${idx}` : "";
@@ -141,10 +142,15 @@ async function check(tabId, { reason = "page", force = false, dryRun = false, lo
     let newestKnown = 0;
     for (let p = 0; p < (dryRun ? 1 : MAX_PAGES); p++) {
       const page = await readSends(tabId, p * SENDS_PER_PAGE);
-      const usable = page.items
-        .filter((x) => x.link && x.title && !x.deleted && /^\d{9,11}$/.test(x.ct) && !/tempkey=/.test(x.link))
+      const articles = page.items.filter((x) => !x.deleted && !x.kind && x.link && !/tempkey=/.test(x.link));
+      const usable = articles
+        .filter((x) => x.title && /^\d{9,11}$/.test(x.ct))
         .map((x) => ({ ...x, key: keyOf(x) }))
         .filter((x) => x.key);
+      // Articles listed but none recognised: the list format changed. Say so instead of "没有新文章".
+      if (articles.length && !usable.length && !items.length) {
+        throw new Error(`读到了 ${articles.length} 篇文章，但认不出文章编号或发布时间，公众号后台可能改版了。请先用书签同步，并告诉网站管理员。`);
+      }
       if (usable.length) {
         const k = await api("/ext/known", { items: usable.map(({ key, title, ct }) => ({ key, title, ct })) });
         allowed = k.allowed?.length ? k.allowed : allowed;
@@ -190,7 +196,7 @@ async function check(tabId, { reason = "page", force = false, dryRun = false, lo
         if (!dryRun) handled[x.key] = { state: "failed", at: Date.now(), title: x.title, tries: (prev.tries || 0) + 1, why: got.error };
         continue;
       }
-      const r = await api("/ext/submit", { article: got.data, dryRun });
+      const r = await api("/ext/submit", { article: got.data, dryRun, reprint: Boolean(x.reprint) });
       if (r.state === "queued" || r.state === "waiting") {
         report.done.push({ title: x.title, status: ENDPOINT + r.status, url: r.url, category: r.category, waiting: r.state === "waiting" });
         if (!dryRun) handled[x.key] = { state: "published", at: Date.now(), title: x.title, status: ENDPOINT + r.status, url: r.url };
