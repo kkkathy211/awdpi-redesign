@@ -35,8 +35,8 @@ idLabel = "Charity number"
 footerLabel = "registered charity no."
 footerLabelZh = "注册慈善机构编号"
 registrationNumber = "1204406"
-# 地址按登记册逐字照抄（含 "Storey's way" 小写和 "Cambrigeshire" 拼写）；登记册改正后这里同步改
-registeredAddress = "Churchill College, Storey's way, CAMBRIDGE, Cambrigeshire, CB3 0DS"
+# 地址按登记册逐字照抄（含 "Storey's way" 小写）；登记册 2026-11-18 已把 Cambrigeshire 改成 Cambridgeshire
+registeredAddress = "Churchill College, Storey's way, CAMBRIDGE, Cambridgeshire, CB3 0DS"
 registerURL = "https://register-of-charities.charitycommission.gov.uk/en/charity-search/-/charity-details/5203820"
 email = "uk@awdpi.org"
 phone = "+44 7536 937036"       # 和登记册上的电话一致
@@ -51,7 +51,7 @@ about = """\
 hostsSecretariat = true
 donations = ""                  # 登记册显示 Not recognised by HMRC for gift aid，所以不显示捐款一栏
 privacyURL = "/uk/privacy/"
-lastUpdated = "2026-11-14"
+lastUpdated = "2026-11-18"
 
 [[org]]
 id = "be"
