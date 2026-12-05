@@ -73,7 +73,7 @@
 <nav class="lgn" aria-label="AWDPI organisations">
   <h2 class="lgn__h">Other AWDPI organisations</h2>
   <ul class="lgn__list">
-    {{- range $others }}<li><a class="card lgn__org c-{{ .colour }}" href="{{ printf "%s/" .id | relURL }}"><span class="flag"><b>{{ .code }}</b></span><span><b>{{ .name }}</b><span>{{ .idLabel }} {{ partial $v .registrationNumber }}</span></span><span class="lgn__go">{{ partial "icon.html" "arrow" }}</span></a></li>{{ end -}}
+    {{- range $others }}<li><a class="card lgn__org c-{{ .colour }}" href="{{ printf "%s/" .id | relURL }}">{{ partial "flag.html" .id }}<span><b>{{ .name }}</b><span>{{ .idLabel }} {{ partial $v .registrationNumber }}</span></span><span class="lgn__go">{{ partial "icon.html" "arrow" }}</span></a></li>{{ end -}}
   </ul>
   <a class="link" href="{{ "organisations/" | relURL }}"><span>All AWDPI organisations</span>{{ partial "icon.html" "arrow" }}</a>
 </nav>

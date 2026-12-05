@@ -9,7 +9,7 @@
 <ul class="lgo">
   {{- range $orgs }}
   <li class="card lgo__card c-{{ .colour }}">
-    <p class="lgo__top"><span class="flag"><b>{{ .code }}</b></span><span>{{ .country }}</span></p>
+    <p class="lgo__top">{{ partial "flag.html" .id }}<span>{{ .country }}</span></p>
     <h2><a href="{{ printf "%s/" .id | relURL }}">{{ .name }}</a></h2>
     <dl class="lgf"><div><dt>Legal name</dt><dd>{{ partial "legal/value.html" .legalName }}</dd></div><div><dt>{{ .idLabel }}</dt><dd>{{ partial "legal/value.html" .registrationNumber }}</dd></div></dl>
     <a class="link" href="{{ printf "%s/" .id | relURL }}"><span>Legal information</span>{{ partial "icon.html" "arrow" }}</a>

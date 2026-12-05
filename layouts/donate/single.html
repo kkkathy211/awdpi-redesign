@@ -16,7 +16,7 @@
 <section class="ph ph--donate">
   <div class="wrap ph-donate">
     <div class="ph-donate__text">
-      <p class="dcrumb" data-in style="--i:0"><a href="{{ "donate/" | relLangURL }}">{{ T "donateAll" }}</a><span aria-hidden="true">/</span><span class="flag"><b>{{ $o.code }}</b></span></p>
+      <p class="dcrumb" data-in style="--i:0"><a href="{{ "donate/" | relLangURL }}">{{ T "donateAll" }}</a><span aria-hidden="true">/</span><span class="dcrumb__here">{{ partial "flag.html" $o.id }}{{ if $zh }}{{ $o.countryZh }}{{ else }}{{ $o.country }}{{ end }}</span></p>
       <h1 data-in style="--i:0">{{ .Title }}</h1>
       <p class="ph-lead" data-in style="--i:1">{{ T "donateLead" (dict "Name" (cond (eq (string $name) "TBD") $o.name $name) "Currency" (cond $zh $c.currencyNameZh $c.currencyName)) }}</p>
     </div>
@@ -86,7 +86,7 @@
 <nav class="lgn" aria-label="{{ T "donateElsewhereH" }}">
   <h2 class="lgn__h">{{ T "donateElsewhereH" }}</h2>
   <ul class="lgn__list">
-    {{- range where $all "id" "ne" $id }}{{ $xo := index (where $orgs "id" .id) 0 }}<li><a class="card lgn__org c-{{ $xo.colour }}" href="{{ printf "donate/%s/" .id | relLangURL }}"><span class="flag"><b>{{ $xo.code }}</b></span><span><b>{{ if $zh }}{{ $xo.countryZh }}{{ else }}{{ $xo.country }}{{ end }}</b><span>{{ .currency }}{{ if ne .status "open" }} · {{ T "donateSoon" }}{{ end }}</span></span><span class="lgn__go">{{ $arrow }}</span></a></li>{{ end -}}
+    {{- range where $all "id" "ne" $id }}{{ $xo := index (where $orgs "id" .id) 0 }}<li><a class="card lgn__org c-{{ $xo.colour }}" href="{{ printf "donate/%s/" .id | relLangURL }}">{{ partial "flag.html" $xo.id }}<span><b>{{ if $zh }}{{ $xo.countryZh }}{{ else }}{{ $xo.country }}{{ end }}</b><span>{{ .currency }}{{ if ne .status "open" }} · {{ T "donateSoon" }}{{ end }}</span></span><span class="lgn__go">{{ $arrow }}</span></a></li>{{ end -}}
   </ul>
   <a class="link" href="{{ "donate/" | relLangURL }}"><span>{{ T "donateAll" }}</span>{{ $arrow }}</a>
 </nav>

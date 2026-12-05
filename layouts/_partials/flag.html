@@ -1,0 +1,2 @@
+{{- /* A country's flag (static/img/flags/<id>.svg, 3:2). Context: the id: uk, be, us, au or th. The country name always sits next to it in text, so the image is decorative. */ -}}
+<span class="flag"><img src="{{ printf "img/flags/%s.svg" . | relURL }}" alt="" width="30" height="20"></span>

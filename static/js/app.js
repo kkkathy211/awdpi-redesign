@@ -50,11 +50,20 @@ const headStuck = () => { const h = document.querySelector('.site'); return h ? 
     const items = [...art.querySelectorAll('.rot__item')];
     const tog = art.querySelector('[data-art-toggle]');
     let cur = 0, onScreen = true;
-    tog.addEventListener('click', () => {
+    // The keyword bar pauses while the mouse is on it (CSS), and a click or tap anywhere on it stops or restarts it.
+    // The button itself is hidden until a keyboard user tabs to it.
+    const bar = art.querySelector('.ticker');
+    const flip = () => {
       const p = art.classList.toggle('is-paused');
       tog.setAttribute('aria-pressed', String(p));
       tog.setAttribute('aria-label', p ? tog.dataset.labelPlay : tog.dataset.labelPause);
-    });
+      if (bar) bar.title = p ? tog.dataset.labelPlay : tog.dataset.labelPause;
+    };
+    tog.addEventListener('click', flip);
+    if (bar) {
+      bar.title = tog.dataset.labelPause;
+      bar.addEventListener('click', e => { if (!e.target.closest('[data-art-toggle]')) flip(); });
+    }
     // the values band moves at the same reading speed (about 36px a second) whatever its length or language
     const track = art.querySelector('[data-ticker]');
     const pace = () => { if (track) track.style.setProperty('--dur', (track.scrollWidth / 2 / 36).toFixed(1) + 's'); };
@@ -264,65 +273,6 @@ const headStuck = () => { const h = document.querySelector('.site'); return h ? 
         const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
         if (!d) return;
         e.preventDefault(); const nx = tabs[(i + d + tabs.length) % tabs.length]; show(nx.dataset.tab, true);
-      });
-    });
-  });
-})();
-
-// About: organisation structure. Pick a department (click, or arrow keys) to see its teams.
-// Without this script every department's teams simply show one after another.
-(() => {
-  const box = document.querySelector('[data-org]');
-  if (!box) return;
-  const list = box.querySelector('[role="tablist"]');
-  const tabs = [...box.querySelectorAll('[data-dept]')];
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const show = (t, focus) => {
-    tabs.forEach(x => {
-      const on = x === t;
-      x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1;
-      document.getElementById(x.getAttribute('aria-controls')).hidden = !on;
-    });
-    if (focus) t.focus({ preventScroll: true });
-    // tablet and phone: the list scrolls sideways, so bring the picked one into view
-    if (list.scrollWidth > list.clientWidth + 2) list.scrollTo({ left: t.offsetLeft - 12, behavior: calm ? 'auto' : 'smooth' });
-  };
-  show(tabs[0]);
-  tabs.forEach((t, i) => {
-    t.addEventListener('click', () => show(t));
-    t.addEventListener('keydown', ev => {
-      const k = ev.key, n = tabs.length;
-      const j = k === 'ArrowDown' || k === 'ArrowRight' ? (i + 1) % n : k === 'ArrowUp' || k === 'ArrowLeft' ? (i - 1 + n) % n : k === 'Home' ? 0 : k === 'End' ? n - 1 : -1;
-      if (j < 0) return;
-      ev.preventDefault(); show(tabs[j], true);
-    });
-  });
-})();
-
-// Avoice: six kinds of support. Point at one (or click, or use the arrow keys) to see it large.
-// Without this script the first kind shows.
-(() => {
-  document.querySelectorAll('[data-switch]').forEach(box => {
-    const tabs = [...box.querySelectorAll('[data-sw]')];
-    const show = (t, focus) => {
-      tabs.forEach(x => {
-        const on = x === t;
-        x.setAttribute('aria-selected', String(on)); x.tabIndex = on ? 0 : -1;
-        document.getElementById(x.getAttribute('aria-controls')).classList.toggle('is-on', on);
-      });
-      if (focus) t.focus();
-    };
-    const fine = matchMedia('(hover: hover) and (pointer: fine)');
-    let timer;
-    tabs.forEach((t, i) => {
-      t.addEventListener('click', () => show(t));
-      t.addEventListener('pointerenter', () => { if (!fine.matches) return; clearTimeout(timer); timer = setTimeout(() => show(t), 120); });
-      t.addEventListener('pointerleave', () => clearTimeout(timer));
-      t.addEventListener('keydown', ev => {
-        const k = ev.key, n = tabs.length;
-        const j = k === 'ArrowDown' || k === 'ArrowRight' ? (i + 1) % n : k === 'ArrowUp' || k === 'ArrowLeft' ? (i - 1 + n) % n : k === 'Home' ? 0 : k === 'End' ? n - 1 : -1;
-        if (j < 0) return;
-        ev.preventDefault(); show(tabs[j], true);
       });
     });
   });
@@ -965,7 +915,7 @@ const headStuck = () => { const h = document.querySelector('.site'); return h ? 
     visualViewport.addEventListener('scroll', () => { if (isOpen()) place(); });
   }
   // The launcher shows its name until the visitor scrolls on. On the home page it stays round from the start, because
-  // it sits bottom left, over the "What we stand for" bar at the foot of the first screen (.ticker).
+  // it sits bottom left, over the moving keyword bar at the foot of the first screen (.ticker).
   const tick = document.querySelector('.ticker');
   const mini = () => launch.classList.toggle('is-mini', scrollY > 480 || (!!tick && tick.getBoundingClientRect().top < innerHeight));
   addEventListener('scroll', mini, { passive: true }); mini();
