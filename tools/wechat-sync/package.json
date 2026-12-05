@@ -12,6 +12,7 @@
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "3.1164.0",
     "cheerio": "1.2.0",
+    "jsqr": "1.4.0",
     "sharp": "0.35.5"
   }
 }

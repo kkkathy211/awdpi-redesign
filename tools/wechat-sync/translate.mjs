@@ -172,6 +172,14 @@ export async function translateStory(translator, source) {
   const meta = [];
   if (HAN.test(title)) meta.push({ id: 1, text: title });
   if (HAN.test(desc)) meta.push({ id: 2, text: desc });
+  // the credits clean.mjs moved into the front matter (roles like 撰稿, and the names, which become pinyin)
+  const creditsLine = front.match(/^credits:\s*(\[.*\])$/m);
+  let credits = [];
+  try { credits = creditsLine ? JSON.parse(creditsLine[1]) : []; } catch { credits = []; }
+  credits.forEach((c, i) => {
+    if (HAN.test(c.role)) meta.push({ id: 10 + 2 * i, text: c.role });
+    if (HAN.test(c.name)) meta.push({ id: 11 + 2 * i, text: c.name });
+  });
   const [{ result: metaOut, failed: metaFailed }, { result, failed }] = await Promise.all([
     translator.translatePieces(meta), translator.translatePieces(pieces),
   ]);
@@ -193,6 +201,10 @@ export async function translateStory(translator, source) {
   let newFront = front;
   if (metaOut.get(1)) newFront = newFront.replace(/^title:.*$/m, `title: ${yaml(metaOut.get(1))}`);
   if (metaOut.get(2)) newFront = newFront.replace(/^description:.*$/m, `description: ${yaml(metaOut.get(2))}`);
+  if (credits.length) {
+    const en = credits.map((c, i) => ({ role: metaOut.get(10 + 2 * i) || c.role, name: metaOut.get(11 + 2 * i) || c.name }));
+    newFront = newFront.replace(/^credits:.*$/m, () => `credits: ${JSON.stringify(en)}`);
+  }
   newFront = newFront.replace(/^translated:.*\n?/m, "") + "\ntranslated: true";
   return { front: newFront, body: $("#awdpi-root").html(), failed: failed + metaFailed, pieces: pieces.length };
 }

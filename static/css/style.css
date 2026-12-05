@@ -2082,6 +2082,39 @@ a.net__org:hover .net__go svg { transform: translateX(3px); }
 .art__body pre { white-space: pre-wrap; font: inherit; }
 .art__body table { max-width: 100%; border-collapse: collapse; }
 
+/* Web layout for articles cleaned by tools/wechat-sync/clean.mjs (front matter `web: true`): the site's own type,
+   a reading line in the hero, credits at the end, then help and related articles. Nothing links back to WeChat. */
+.lgh--article .lgh__sub:has(.tag) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; font: 600 15px/1.4 var(--f-t); color: var(--muted); }
+.lgh__sub .tag { background: var(--surface); color: var(--ink); }
+.art--web { padding: clamp(22px, 4vw, 56px) clamp(18px, 5vw, 64px) clamp(28px, 4vw, 48px); }
+.art--web .art__cover { margin-bottom: clamp(28px, 4vw, 44px); }
+.art--web .art__body { font-size: 18px; line-height: 1.85; color: var(--ink); overflow-wrap: break-word; }
+.art--web .art__body:lang(zh-CN) { font-size: 17.5px; line-height: 1.9; letter-spacing: .02em; }
+.art--web .art__body p { margin: 0 0 1.15em; }
+.art--web .art__body p.art-gap { margin: 0; height: 1.1em; } /* an editor's empty line, kept as one even gap (clean.mjs step 2) */
+.art--web .art__body img { display: inline-block; max-width: 100% !important; height: auto !important; }
+.art--web .art__body img.art-qr { width: 180px !important; max-width: 50% !important; }
+.art--web .art__body section { max-width: 100% !important; box-sizing: border-box; }
+.art--web .art__body strong, .art--web .art__body b { font-weight: 700; }
+.art--web .art__body a { color: var(--orange-d); text-decoration: underline; text-underline-offset: 3px; }
+.art__credits { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 14.5px; color: var(--muted); }
+@media (max-width: 760px) { .art__credits { flex-direction: column; gap: 4px; } .art__credits > [aria-hidden] { display: none; } }
+.art-end { display: grid; gap: 12px; }
+.art-end > div { padding: 28px; border-radius: 8px; background: var(--surface); }
+.art-end h2 { font-size: 20px; line-height: 1.3; }
+.art-end p { margin-top: 8px; font-size: 15.5px; line-height: 1.6; color: var(--muted); }
+.art-end__help { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 32px; align-items: center; }
+.art-end__help h2, .art-end__help p { grid-column: 1; }
+.art-end__help .btn { grid-column: 2; grid-row: 1 / span 2; }
+.art-more { margin-top: 28px; }
+.art-more h2 { margin-bottom: 16px; font-size: 22px; }
+@media (max-width: 760px) {
+  .art-end__help { grid-template-columns: minmax(0, 1fr); }
+  .art-end__help .btn { grid-column: 1; grid-row: auto; justify-self: start; margin-top: 10px; }
+  .art-end > div { padding: 22px 20px; }
+  .art--web .art__body { font-size: 17px; }
+}
+
 .arc__years { display: flex; flex-wrap: wrap; gap: 8px; }
 .arc__years a { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow); font-weight: 700; text-decoration: none; transition: box-shadow .2s, transform .2s var(--ease); }
 .arc__years a:hover { transform: translateY(-1px); box-shadow: var(--shadow-up); }

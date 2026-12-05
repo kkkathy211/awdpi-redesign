@@ -1,10 +1,28 @@
-{{- /* One article: /stories/<name>/. Text: content/stories/ (both languages) or content/<lang>/stories/. Images: static/media/stories/. */ -}}
+{{- /* One article: /stories/<name>/. Text: content/stories/ (both languages) or content/<lang>/stories/. Images: static/media/stories/.
+       Articles cleaned by tools/wechat-sync/clean.mjs have `web: true`: they get the web layout (category, reading time and
+       credits at the top; help and related articles at the end; nothing that leads back to WeChat). Others keep the plain layout. */ -}}
 {{ define "main" }}
+{{- $web := .Params.web -}}
+{{- $zhSite := eq site.Language.Lang "zh-cn" -}}
 {{- $crumbs := partial "legal/crumb.html" (slice (dict "title" (T "storiesBack") "href" ("stories/" | relLangURL)) (dict "title" (cond .Date.IsZero (T "undated") (partial "day.html" .Date)))) -}}
 {{- $lang := cond (findRE `\p{Han}` .Title 1) "zh-CN" "en" -}}
-{{ partial "legal/hero.html" (dict "title" .Title "crumbs" $crumbs "article" true "lang" $lang) }}
+{{- $colon := cond (eq $lang "en") ": " "：" -}}
+{{- $sub := "" -}}
+{{- if $web -}}
+  {{- $cat := partial "stories/category.html" .Params.category -}}
+  {{- $han := len (findRE `\p{Han}` .Plain) -}}
+  {{- $mins := cond (gt $han 200) (math.Ceil (div (float $han) 450)) (math.Ceil (div (float .WordCount) 220)) | int -}}
+  {{- $writers := slice -}}
+  {{- range .Params.credits }}{{ if in (slice "文" "文字" "作者" "撰稿" "撰文" "采访" "采写" "翻译" "编译" "译者" "text" "author" "writer" "interview" "translation" "translator") (lower .role) }}{{ $writers = $writers | append (printf "%s%s%s" .role $colon .name) }}{{ end }}{{ end -}}
+  {{- $parts := slice -}}
+  {{- with $cat }}{{ $parts = $parts | append (printf `<span class="tag">%s</span>` (cond $zhSite .zh .en)) }}{{ end -}}
+  {{- $parts = $parts | append (printf `<span>%s</span>` (printf (T "storyRead") (int (math.Max 1 $mins)))) -}}
+  {{- with $writers }}{{ $parts = $parts | append (printf `<span>%s</span>` (delimit . "　")) }}{{ end -}}
+  {{- $sub = delimit $parts "" | safeHTML -}}
+{{- end -}}
+{{ partial "legal/hero.html" (dict "title" .Title "crumbs" $crumbs "article" true "lang" $lang "sub" $sub) }}
 <div class="lg__body"><div class="wrap lg__in">
-<article class="card art" lang="{{ $lang }}">
+<article class="card art{{ if $web }} art--web{{ end }}" lang="{{ $lang }}">
 {{- if .Params.translated }}
 {{- $zh := "" }}{{ range .Translations }}{{ if eq .Language.Lang "zh-cn" }}{{ $zh = .RelPermalink }}{{ end }}{{ end }}
 <p class="art__note" lang="en">{{ T "storyTranslated" }}{{ with $zh }} <a href="{{ . }}" hreflang="zh-CN">{{ T "storyOriginal" }}</a>{{ end }}</p>
@@ -18,7 +36,31 @@
 {{- $up := strings.Repeat (len (split (strings.Trim .RelPermalink "/") "/")) "../" -}}
 {{- replace .Content "&quot;/media/" (printf "&quot;%smedia/" $up) | safeHTML -}}
 </div>
+{{- if $web }}
+{{- with .Params.credits }}
+<p class="art__credits">{{ range $i, $c := . }}{{ if $i }}<span aria-hidden="true">｜</span>{{ end }}<span>{{ $c.role }}{{ $colon }}{{ $c.name }}</span>{{ end }}</p>
+{{- end }}
+{{- end }}
 </article>
+{{- if $web }}
+<aside class="art-end">
+  <div class="art-end__help">
+    <h2>{{ T "storyHelpTitle" }}</h2>
+    <p>{{ T "storyHelpText" }}</p>
+    <a class="btn btn--line" href="{{ "get-help/" | relLangURL }}">{{ T "storyHelpGo" }} {{ partial "icon.html" "arrow" }}</a>
+  </div>
+</aside>
+{{- $cat := .Params.category -}}
+{{- $self := .RelPermalink -}}
+{{- $more := slice -}}
+{{- with $cat }}{{ range partial "stories/pages.html" $ }}{{ if and (eq .Params.category $cat) (ne .RelPermalink $self) (lt (len $more) 3) }}{{ $more = $more | append . }}{{ end }}{{ end }}{{ end -}}
+{{- with $more }}
+<section class="art-more">
+  <h2>{{ T "storyMore" }}</h2>
+  <div class="grid g3">{{ range . }}{{ partial "stories/card.html" (dict "page" .) }}{{ end }}</div>
+</section>
+{{- end }}
+{{- end }}
 <nav class="lgn lgn--plain" aria-label="{{ T "storiesBack" }}">
   <a class="link" href="{{ "stories/" | relLangURL }}"><span>{{ T "storiesBack" }}</span>{{ partial "icon.html" "arrow" }}</a>
   <a class="link" href="{{ "stories/all/" | relLangURL }}"><span>{{ T "storiesAll" }}</span>{{ partial "icon.html" "arrow" }}</a>
