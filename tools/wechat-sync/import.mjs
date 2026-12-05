@@ -12,7 +12,9 @@
 // - writes the article with title, date, cover image and the WeChat id, so a second submission of the same article
 //   replaces it at the same address;
 // - then makes it read like a page of the website (clean.mjs): WeChat's follow banners, QR codes and "like / share"
-//   lines go, the credits move to the page's credit line, and the article gets the web layout.
+//   lines go, the credits move to the page's credit line, and the article gets the web layout;
+// - and takes apart the WeChat editor's layout (plain.mjs): coloured boxes, frames, badges and decorative pictures
+//   go, and what remains is plain paragraphs, headings, figures with captions, quotes and lists in the site's own type.
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -20,6 +22,7 @@ import * as cheerio from "cheerio";
 import sharp from "sharp";
 import { fixLayout } from "./layout.mjs";
 import { cleanStory } from "./clean.mjs";
+import { plainStory } from "./plain.mjs";
 
 const [submissionPath, repoArg, resultPath] = process.argv.slice(2);
 if (!submissionPath || !repoArg || !resultPath) {
@@ -394,6 +397,7 @@ const existed = [".html", ".md"].some((ext) => fs.existsSync(path.join(storiesDi
 fs.rmSync(path.join(storiesDir, slug + ".md"), { force: true });
 fs.writeFileSync(path.join(storiesDir, slug + ".html"), `${front}\n${body}\n`);
 const cleaned = await cleanStory(path.join(storiesDir, slug + ".html"), { repo });
+const plain = await plainStory(path.join(storiesDir, slug + ".html"), { repo });
 
 const zh = /\p{Script=Han}/u.test(a.title);
 const result = {
@@ -415,6 +419,8 @@ const result = {
   hangingMarginsRemoved: layout.margins,
   wechatOnlyRemoved: cleaned.removed.length,
   credits: cleaned.credits.length,
+  decorationsRemoved: plain?.decorations ?? 0,
+  headings: plain?.headings?.length ?? 0,
 };
 fs.writeFileSync(resultPath, JSON.stringify(result));
 log(JSON.stringify(result, null, 1));
