@@ -1,6 +1,7 @@
-# Builds the site with Hugo and publishes it to GitHub Pages on every push to main.
-# One-time setup in the repository: Settings > Pages > Source: "GitHub Actions".
-name: Deploy to GitHub Pages
+# This repository was the development preview of the AWDPI website. On 2026-12-07 the site moved, with this history,
+# into awdp-avoice/avoice-site-hugo and went live at https://awdpi.org/. The preview now only redirects there:
+# every address under kkkathy211.github.io/awdpi-redesign/ goes to the same page on awdpi.org (redirect/).
+name: Redirect the preview to awdpi.org
 
 on:
   push:
@@ -19,23 +20,12 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      HUGO_VERSION: 0.169.0
     steps:
-      - name: Install Hugo
-        run: |
-          wget -q -O "${{ runner.temp }}/hugo.deb" "https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}/hugo_extended_${HUGO_VERSION}_linux-amd64.deb"
-          sudo dpkg -i "${{ runner.temp }}/hugo.deb"
       - uses: actions/checkout@v4
-      - id: pages
-        uses: actions/configure-pages@v5
-      # Build with the awdpi.org address from hugo.toml, even for a preview address such as
-      # https://<user>.github.io/<repo>/: every link in the output is relative, so it works from any address.
-      - name: Build
-        run: hugo
+      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: ./public
+          path: ./redirect
 
   deploy:
     needs: build

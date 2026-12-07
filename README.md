@@ -1,5 +1,9 @@
 # AWDPI 网站
 
+> **已迁移（2026-12-07）**：网站连同这里的历史记录已经合并进 awdp-avoice 组织的仓库 **awdp-avoice/avoice-site-hugo**，并在 https://awdpi.org/ 上线。以后的修改、公众号文章同步和 AWS 设置都在那个仓库里进行。这个仓库不再更新；它的 GitHub Pages 预览会把所有地址跳转到 awdpi.org 上的同一页面。
+>
+> The website and this history moved to **awdp-avoice/avoice-site-hugo** on 2026-12-07 and is live at https://awdpi.org/. This repository is no longer updated; its preview address redirects to awdpi.org.
+
 awdpi.org 的新网站，中英双语，用 [Hugo](https://gohugo.io/)（0.169 或更新的 extended 版）生成静态页面。
 
 ```bash
