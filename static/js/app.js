@@ -398,43 +398,66 @@ const headStuck = () => { const h = document.querySelector('.site'); return h ? 
   });
 })();
 
-// About, why overseas Asian women: each time the block comes into view, the Asian circle shows its sentence, then
-// the Women circle, then the two slide together and the overlap, her, carries both. Off screen it resets, so it
-// plays again on the way back. A click on any label brings the circles together and shows that part; pointing only
-// works once they have met, so a cursor resting where the page scrolls past can't stop the story halfway.
+// About, why overseas Asian women: the Asian circle shows its sentence, then the Women circle, then the two slide
+// together and the overlap, her, carries both. With a mouse it plays by itself as soon as the pointer comes onto the
+// block, and again on the next visit. On a touch screen the scroll drives it: scrolling down moves it on, scrolling
+// back moves it back. A click on any label brings the circles together and shows that part; pointing at a label only
+// works once they have met, so the story can't be stopped halfway.
 (() => {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const mouse = matchMedia('(hover: hover) and (pointer: fine)');
   document.querySelectorAll('[data-dw]').forEach(box => {
     const btns = [...box.querySelectorAll('[data-dw-k]')], panes = [...box.querySelectorAll('[data-dw-p]')];
-    const vis = box.querySelector('.dw__v');
-    let timers = [], armed = true;
+    const vis = box.querySelector('.dw__v'), sec = box.closest('section') || box;
+    let timers = [], held = false, played = false;
     const set = k => {
       box.dataset.state = k;
       btns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.dwK === k)));
       panes.forEach(p => p.classList.toggle('is-on', p.dataset.dwP === k));
+      fit();
     };
+    // the bar beside the sentences matches the one on show
+    const ps = box.querySelector('.dw__ps');
+    const fit = () => { const on = panes.find(p => p.classList.contains('is-on')); if (ps && on) ps.style.setProperty('--dw-h', on.offsetHeight + 'px'); };
+    addEventListener('resize', fit); document.fonts?.ready.then(fit); fit();
     const stop = () => { timers.forEach(clearTimeout); timers = []; };
+    const apart = k => { box.classList.add('is-apart'); if (box.dataset.state !== k) set(k); };
+    const join = k => { box.classList.remove('is-apart'); if (box.dataset.state !== k) set(k); };
     const settled = () => !timers.length && !box.classList.contains('is-apart');
-    const join = () => box.classList.remove('is-apart');
     btns.forEach(b => {
-      b.addEventListener('click', () => { stop(); armed = false; join(); set(b.dataset.dwK); });
+      b.addEventListener('click', () => { stop(); held = true; join(b.dataset.dwK); });
       b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && settled()) set(b.dataset.dwK); });
     });
     if (vis) vis.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && settled()) set('both'); });
-    if (STILL || reduce || !('IntersectionObserver' in window)) return;
-    const apart = () => { stop(); box.classList.add('is-apart'); set('a'); };
-    apart();
-    // starts once the block reaches the middle of the screen
-    new IntersectionObserver(([e]) => {
-      if (!e.isIntersecting || !armed) return;
-      armed = false; apart();
+    if (STILL || reduce) return;
+
+    // mouse: the pointer coming onto the section plays the story once; leaving it after the end lets it play again
+    const play = () => {
+      if (held || played || !mouse.matches) return;
+      played = true; stop(); apart('a');
       timers = [
-        setTimeout(() => set('b'), 2200),
-        setTimeout(() => { timers = []; join(); set('both'); }, 4400),
+        setTimeout(() => apart('b'), 1500),
+        setTimeout(() => { timers = []; join('both'); }, 3000),
       ];
-    }, { rootMargin: '-30% 0px -30% 0px' }).observe(box);
-    // fully off screen: set the circles apart again for the next visit
-    new IntersectionObserver(([e]) => { if (!e.isIntersecting) { armed = true; apart(); } }).observe(box);
+    };
+    sec.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') play(); });
+    sec.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && settled()) played = false; });
+
+    // touch: where the circles sit on the screen picks the step
+    const scrub = () => {
+      if (held || mouse.matches) return;
+      const r = (vis || box).getBoundingClientRect(), vh = innerHeight;
+      const p = (vh * .9 - (r.top + r.height / 2)) / (vh * .5);
+      if (p < 1 / 3) apart('a'); else if (p < 2 / 3) apart('b'); else join('both');
+    };
+    addEventListener('scroll', scrub, { passive: true });
+    addEventListener('resize', scrub);
+
+    const reset = () => { stop(); held = false; played = false; if (mouse.matches) apart('a'); else scrub(); };
+    reset();
+    mouse.addEventListener?.('change', reset);
+    // fully off screen: start over for the next visit
+    if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => { if (!e.isIntersecting) reset(); }).observe(box);
   });
 })();
 
@@ -568,20 +591,6 @@ const headStuck = () => { const h = document.querySelector('.site'); return h ? 
   });
 })();
 
-// Get help, the self-check: ticking all three shows how to reach us; ticking some says to write anyway.
-// Nothing is stored or sent.
-(() => {
-  document.querySelectorAll('[data-check]').forEach(card => {
-    const boxes = [...card.querySelectorAll('[data-check-i]')], all = card.querySelector('[data-ans="all"]'), some = card.querySelector('[data-ans="some"]');
-    const update = () => {
-      const n = boxes.filter(b => b.checked).length;
-      all.hidden = n !== boxes.length;
-      some.hidden = !(n > 0 && n < boxes.length);
-    };
-    boxes.forEach(b => b.addEventListener('change', update));
-  });
-})();
-
 // Research: the monthly review as a shelf. Running the pointer along it lifts the issue underneath and its neighbours
 // (like a dock); a tag names the issue. A click or tap keeps one pulled out; it starts on the latest issue.
 (() => {
@@ -655,7 +664,7 @@ const headStuck = () => { const h = document.querySelector('.site'); return h ? 
   }));
 })();
 
-// Support us: choosing a way to work with us goes to the form, ticks the matching topic and starts the message.
+// Support us: choosing a way to work with us goes to the form and starts the message with that topic.
 (() => {
   const form = document.querySelector('#write .reach__form'); if (!form) return;
   const cards = [...document.querySelectorAll('[data-way-topic]')];
@@ -664,8 +673,6 @@ const headStuck = () => { const h = document.querySelector('.site'); return h ? 
   cards.forEach(c => c.addEventListener('click', e => {
     e.preventDefault();
     cards.forEach(x => x.classList.toggle('is-picked', x === c));
-    const r = form.querySelector(`input[name="topic"][value="${c.dataset.wayTopic}"]`);
-    if (r) r.checked = true;
     if (msg && (!msg.value.trim() || msg.value === msg.dataset.auto)) { msg.value = c.dataset.wayLine; msg.dataset.auto = c.dataset.wayLine; }
     const sec = document.getElementById('write');
     scrollTo({ top: sec.getBoundingClientRect().top + scrollY - headStuck() - 8, behavior: calm ? 'auto' : 'smooth' });

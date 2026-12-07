@@ -1,13 +1,23 @@
 # 关于页"400+ 合作伙伴"一栏的机构标志。
 # 每个分组一段，顺序就是页面上的顺序。标志文件放在 static/img/partners/，优先用 SVG。
+# 排序：每组内按机构类型排在一起，同类里知名度高的在前。
+#   第一组：联合国系统 → 多边开发银行与区域组织 → 各国政府与使领馆 → 城市与公共机构 → 其他国际组织
+#   第二组：国际妇女权益组织 → 妇女儿童服务机构 → 基金会 → 社区与文化机构 → 青年网络 → 高校学生组织
+#   第三组：大学与研究机构 → 中小学 → 媒体 → 女性职业网络 → 企业与律所
 #   name    英文名称（显示在标志下方，也是图片的替代文字）
 #   nameZh  中文名称（中文页使用；没有就用英文名称）
 #   logo    标志文件名；暂时没有标志时留空，页面会用 short（或名称）显示一个文字标志
 #   shape   可选：wide（很宽的横版标志）或 tall（竖版或圆形标志），用来微调大小
+#   dark    可选：true 表示标志是白色的，页面会把它放在深色底上
 
 [[group]]
 title = "UN agencies, government departments and diplomatic missions"
 titleZh = "联合国成员组织、政府相关部门、使领馆等"
+
+  [[group.partner]]
+  name = "United Nations"
+  nameZh = "联合国"
+  logo = "united-nations.svg"
 
   [[group.partner]]
   name = "UN Women"
@@ -38,14 +48,9 @@ titleZh = "联合国成员组织、政府相关部门、使领馆等"
   logo = "unesco.svg"
 
   [[group.partner]]
-  name = "United Nations"
-  nameZh = "联合国"
-  logo = "united-nations.svg"
-
-  [[group.partner]]
-  name = "World Bank Group"
-  nameZh = "世界银行集团"
-  logo = "world-bank.svg"
+  name = "World Health Organization"
+  nameZh = "世界卫生组织"
+  logo = "who.svg"
   shape = "wide"
 
   [[group.partner]]
@@ -55,14 +60,26 @@ titleZh = "联合国成员组织、政府相关部门、使领馆等"
   shape = "wide"
 
   [[group.partner]]
-  name = "World Health Organization"
-  nameZh = "世界卫生组织"
-  logo = "who.svg"
+  name = "UNIDO"
+  nameZh = "联合国工业发展组织"
+  logo = "unido.svg"
+
+  [[group.partner]]
+  name = "World Bank Group"
+  nameZh = "世界银行集团"
+  logo = "world-bank.svg"
   shape = "wide"
 
   [[group.partner]]
-  name = "World Women Organization"
-  logo = "world-women-organization.jpg"
+  name = "Asian Development Bank"
+  nameZh = "亚洲开发银行"
+  logo = "asian-development-bank.svg"
+  shape = "wide"
+
+  [[group.partner]]
+  name = "CAREC Program"
+  nameZh = "中亚区域经济合作（CAREC）计划"
+  logo = "carec.png"
   shape = "tall"
 
   [[group.partner]]
@@ -76,15 +93,9 @@ titleZh = "联合国成员组织、政府相关部门、使领馆等"
   logo = "european-parliament.svg"
 
   [[group.partner]]
-  name = "Asia Women's Development Association"
-  nameZh = "亚洲女性发展协会"
-  logo = "asia-womens-development-association.png"
-  shape = "tall"
-
-  [[group.partner]]
-  name = "Ministry of Foreign Affairs of the Russian Federation"
-  nameZh = "俄罗斯联邦外交部"
-  logo = "russia-mfa.svg"
+  name = "UK Government"
+  nameZh = "英国政府"
+  logo = "uk-government.svg"
   shape = "tall"
 
   [[group.partner]]
@@ -94,24 +105,64 @@ titleZh = "联合国成员组织、政府相关部门、使领馆等"
   shape = "tall"
 
   [[group.partner]]
-  name = "UK Government"
-  nameZh = "英国政府"
-  logo = "uk-government.svg"
+  name = "Ministry of Foreign Affairs of the Russian Federation"
+  nameZh = "俄罗斯联邦外交部"
+  logo = "russia-mfa.svg"
   shape = "tall"
+
+  [[group.partner]]
+  name = "German Consulate General Chengdu / Goethe-Institut"
+  nameZh = "德国驻成都领事馆 / 歌德学院"
+  logo = "goethe-institut-chengdu.svg"
+
+  [[group.partner]]
+  name = "City of Boston"
+  nameZh = "波士顿市政厅"
+  logo = "city-of-boston.svg"
+  shape = "tall"
+
+  [[group.partner]]
+  name = "NYC Office for the Prevention of Hate Crimes"
+  nameZh = "纽约市仇恨犯罪预防办公室"
+  logo = "nyc-office-prevention-hate-crimes.svg"
+  shape = "wide"
+
+  [[group.partner]]
+  name = "Boston Public Library"
+  nameZh = "波士顿公共图书馆"
+  logo = "boston-public-library.png"
+  shape = "wide"
+
+  [[group.partner]]
+  name = "World Women Organization"
+  logo = "world-women-organization.jpg"
+  shape = "tall"
+
+  [[group.partner]]
+  name = "Asia Women's Development Association"
+  nameZh = "亚洲女性发展协会"
+  logo = "asia-womens-development-association.png"
+  shape = "tall"
+
+  [[group.partner]]
+  name = "The World Muslim Communities Council"
+  nameZh = "世界穆斯林社区理事会"
+  logo = "twmcc.png"
 
 [[group]]
 title = "Women's organizations, non-profits and youth associations"
 titleZh = "女性组织、公益机构、青年社团等"
 
   [[group.partner]]
-  name = "Women Enabled International"
-  logo = "women-enabled-international.png"
+  name = "Global Fund for Women"
+  nameZh = "全球妇女基金"
+  logo = "global-fund-for-women.svg"
   shape = "wide"
 
   [[group.partner]]
-  name = "Women's Refugee Commission"
-  nameZh = "妇女难民委员会"
-  logo = "womens-refugee-commission.svg"
+  name = "Nobel Women's Initiative"
+  nameZh = "诺贝尔女性倡议"
+  logo = "nobel-womens-initiative.svg"
 
   [[group.partner]]
   name = "Women's International League for Peace and Freedom"
@@ -120,9 +171,19 @@ titleZh = "女性组织、公益机构、青年社团等"
   shape = "tall"
 
   [[group.partner]]
-  name = "Global Fund for Women"
-  nameZh = "全球妇女基金"
-  logo = "global-fund-for-women.svg"
+  name = "Women's Refugee Commission"
+  nameZh = "妇女难民委员会"
+  logo = "womens-refugee-commission.svg"
+
+  [[group.partner]]
+  name = "Global Network of Women Peacebuilders"
+  nameZh = "全球女性和平建设者网络"
+  logo = "gnwp.png"
+  shape = "wide"
+
+  [[group.partner]]
+  name = "Women Enabled International"
+  logo = "women-enabled-international.png"
   shape = "wide"
 
   [[group.partner]]
@@ -132,15 +193,44 @@ titleZh = "女性组织、公益机构、青年社团等"
   shape = "tall"
 
   [[group.partner]]
-  name = "Global Network of Women Peacebuilders"
-  nameZh = "全球女性和平建设者网络"
-  logo = "gnwp.png"
+  name = "Women's March"
+  nameZh = "Women's March"
+  logo = "womens-march.jpg"
+
+  [[group.partner]]
+  name = "Rise and Resist"
+  nameZh = "Rise and Resist"
+  logo = "rise-and-resist.png"
+  shape = "tall"
+
+  [[group.partner]]
+  name = "Save the Children"
+  nameZh = "救助儿童会"
+  logo = "save-the-children.svg"
   shape = "wide"
 
   [[group.partner]]
-  name = "Nobel Women's Initiative"
-  nameZh = "诺贝尔女性倡议"
-  logo = "nobel-womens-initiative.svg"
+  name = "Womankind"
+  nameZh = "Womankind（原纽约市亚裔妇女中心）"
+  logo = "womankind.webp"
+  shape = "wide"
+
+  [[group.partner]]
+  name = "La Casa de las Madres"
+  nameZh = "La Casa de las Madres"
+  logo = "la-casa-de-las-madres.webp"
+  dark = true
+
+  [[group.partner]]
+  name = "Childline Thailand"
+  nameZh = "Childline Thailand"
+  logo = "childline-thailand.png"
+  shape = "tall"
+
+  [[group.partner]]
+  name = "Association for the Promotion of the Status of Women (APSW)"
+  nameZh = "泰国妇女地位促进协会（APSW）"
+  logo = "apsw-thailand.png"
 
   [[group.partner]]
   name = "International China Concern"
@@ -149,13 +239,274 @@ titleZh = "女性组织、公益机构、青年社团等"
   shape = "wide"
 
   [[group.partner]]
+  name = "Common Language"
+  nameZh = "同语"
+  logo = "common-language.png"
+  shape = "tall"
+
+  [[group.partner]]
+  name = "UK Chinese Women Connect"
+  nameZh = "英国华人女性联盟"
+  logo = "uk-chinese-women-connect.jpg"
+
+  [[group.partner]]
+  name = "GlobalMoms Initiative"
+  nameZh = "GlobalMoms Initiative"
+  logo = "globalmoms-initiative.webp"
+
+  [[group.partner]]
+  name = "Shanghai Overseas Chinese Foundation"
+  nameZh = "上海市华侨事业发展基金会"
+  logo = "shanghai-overseas-chinese-foundation.png"
+  shape = "wide"
+
+  [[group.partner]]
+  name = "International Youth Leadership Development Fund, China Huaxia Cultural Heritage Foundation"
+  nameZh = "中国华夏文化遗产基金会国际青年领航发展专项基金"
+  logo = "huaxia-youth-leadership-fund.png"
+
+  [[group.partner]]
+  name = "Shanghai Technology Entrepreneurship Foundation for Graduates (EFG)"
+  nameZh = "上海市大学生科技创业基金会"
+  logo = "efg-shanghai.jpg"
+
+  [[group.partner]]
+  name = "Vishv Umiya Foundation"
+  nameZh = "Vishv Umiya Foundation"
+  logo = "vishv-umiya-foundation.png"
+
+  [[group.partner]]
+  name = "Glow Cultural Center"
+  nameZh = "Glow Cultural Center"
+  logo = "glow-cultural-center.png"
+  shape = "tall"
+
+  [[group.partner]]
+  name = "Big Fish Community Design Center"
+  nameZh = "大鱼社区营造发展中心"
+  logo = "big-fish-community-design-center.webp"
+  shape = "wide"
+
+  [[group.partner]]
+  name = "Viva la Vida"
+  nameZh = "画出生命"
+  logo = "viva-la-vida.webp"
+  shape = "wide"
+
+  [[group.partner]]
+  name = "Museum of Chinese Australian History"
+  nameZh = "澳华历史博物馆"
+  logo = "chinese-museum-melbourne.png"
+
+  [[group.partner]]
+  name = "Chinese Culture Week, Edinburgh Festival Fringe"
+  nameZh = "爱丁堡艺穗节中华文化周"
+  logo = "chinese-culture-week-fringe.png"
+  shape = "tall"
+
+  [[group.partner]]
+  name = "706 Berlin"
+  nameZh = "706柏林"
+  logo = "706-berlin.svg"
+  shape = "tall"
+
+  [[group.partner]]
+  name = "Vermilion Theater"
+  nameZh = "朱雀剧团"
+  logo = "vermilion-theater.png"
+  dark = true
+  shape = "tall"
+
+  [[group.partner]]
+  name = "Table Tennis Australia"
+  nameZh = "澳大利亚国家乒乓球协会"
+  logo = "table-tennis-australia.png"
+
+  [[group.partner]]
+  name = "Global Shapers Beijing"
+  nameZh = "全球杰出青年北京社区"
+  logo = "global-shapers-beijing.svg"
+
+  [[group.partner]]
+  name = "Global Shapers Shanghai"
+  nameZh = "全球杰出青年上海社区"
+  logo = "global-shapers-shanghai.svg"
+
+  [[group.partner]]
+  name = "Global Shapers Shenzhen"
+  nameZh = "全球杰出青年深圳社区"
+  logo = "global-shapers-shenzhen.webp"
+  shape = "tall"
+
+  [[group.partner]]
+  name = "Young Sustainable Impact (YSI)"
+  nameZh = "YSI（Young Sustainable Impact）"
+  logo = "young-sustainable-impact.webp"
+
+  [[group.partner]]
+  name = "APEA"
+  nameZh = "亚太青年企业家理事会"
+  logo = "apea.png"
+
+  [[group.partner]]
+  name = "Entrepreneurs Franco-Chinois de l'Innovation"
+  nameZh = "法国华人创新企业家协会（EFC）"
+  logo = "efc-france.png"
+
+  [[group.partner]]
+  name = "Veritas China"
+  nameZh = "唯理中国"
+  logo = "veritas-china.png"
+
+  [[group.partner]]
   name = "Global Student Support Network"
   logo = "global-student-support-network.png"
+  shape = "tall"
+
+  [[group.partner]]
+  name = "Harvard CSSA"
+  nameZh = "哈佛大学中国学生学者联合会"
+  logo = "harvard-cssa.png"
+  shape = "wide"
+
+  [[group.partner]]
+  name = "Association of Chinese Students and Scholars at Yale"
+  nameZh = "耶鲁大学中国学生学者联合会"
+  logo = "yale-acssy.png"
+  shape = "tall"
+
+  [[group.partner]]
+  name = "Association of Chinese Students and Scholars at Princeton"
+  nameZh = "普林斯顿大学中国学生学者联合会"
+  logo = "princeton-acsspu.png"
+
+  [[group.partner]]
+  name = "MIT CSSA"
+  nameZh = "麻省理工学院中国学生学者联合会"
+  logo = "mit-cssa.png"
+  shape = "tall"
+
+  [[group.partner]]
+  name = "Harvard GSEPEA"
+  nameZh = "Harvard GSEPEA"
+  logo = "harvard-gsepea.png"
+  shape = "tall"
+
+  [[group.partner]]
+  name = "NYU Wagner International Student Society"
+  nameZh = "纽约大学瓦格纳国际学生协会"
+  logo = "nyu-wagner-wiss.jpg"
+  shape = "tall"
+
+  [[group.partner]]
+  name = "Oxford China Forum"
+  nameZh = "牛津中国论坛"
+  logo = "oxford-china-forum.svg"
+  dark = true
+
+  [[group.partner]]
+  name = "Cambridge Innovation & Entrepreneurship"
+  nameZh = "剑桥大学创新创业协会（Cambridge IE）"
+  logo = "cambridge-ie.svg"
+  shape = "wide"
+
+  [[group.partner]]
+  name = "LSE China Development Forum"
+  nameZh = "伦敦政经中国发展论坛"
+  logo = "lse-china-development-forum.jpg"
+  shape = "wide"
+
+  [[group.partner]]
+  name = "Monash Chinese Debating Team"
+  nameZh = "莫纳什大学中文辩论社"
+  logo = "monash-chinese-debating.webp"
   shape = "tall"
 
 [[group]]
 title = "Universities, media outlets and companies"
 titleZh = "学术研究机构、媒体、企业等"
+
+  [[group.partner]]
+  name = "Tsinghua University"
+  nameZh = "清华大学"
+  logo = "tsinghua-university.svg"
+  shape = "tall"
+
+  [[group.partner]]
+  name = "Schwarzman College, Tsinghua University"
+  nameZh = "清华大学苏世民书院"
+  logo = "schwarzman-college.png"
+  shape = "wide"
+
+  [[group.partner]]
+  name = "Peking University School of Transnational Law"
+  nameZh = "北京大学国际法学院"
+  logo = "pku-school-of-transnational-law.png"
+  shape = "wide"
+
+  [[group.partner]]
+  name = "SJTU Antai College of Economics and Management"
+  nameZh = "上海交通大学安泰经济与管理学院"
+  logo = "sjtu-antai.png"
+  shape = "wide"
+  dark = true
+
+  [[group.partner]]
+  name = "SJTU-BOC Institute of Technology and Finance"
+  nameZh = "上海交通大学中银科技金融学院"
+  logo = "sjtu-boc-fintech.svg"
+  shape = "wide"
+
+  [[group.partner]]
+  name = "Harvard Innovation Labs"
+  nameZh = "哈佛创新实验室"
+  logo = "harvard-innovation-labs.png"
+  shape = "wide"
+
+  [[group.partner]]
+  name = "Watson Institute, Brown University"
+  nameZh = "布朗大学沃森研究所"
+  logo = "watson-institute-brown.png"
+  shape = "wide"
+
+  [[group.partner]]
+  name = "UT Austin School of Nursing"
+  nameZh = "德克萨斯大学奥斯汀分校护理学院"
+  logo = "ut-austin-nursing.png"
+  shape = "wide"
+
+  [[group.partner]]
+  name = "University of Essex interpreting team"
+  nameZh = "英国埃塞克斯大学高翻团队"
+  logo = "essex-interpreting-team.svg"
+
+  [[group.partner]]
+  name = "Taihe Institute"
+  nameZh = "太和智库"
+  logo = "taihe-institute.png"
+  shape = "wide"
+
+  [[group.partner]]
+  name = "Moonshot Academy"
+  nameZh = "探月学院"
+  logo = "moonshot-academy.jpg"
+  shape = "tall"
+
+  [[group.partner]]
+  name = "Singapore International School of Bangkok"
+  nameZh = "新加坡曼谷国际学校"
+  logo = "sisb-bangkok.png"
+
+  [[group.partner]]
+  name = "Stanford Social Innovation Review"
+  nameZh = "《斯坦福社会创新评论》"
+  logo = "ssir.png"
+  shape = "wide"
+
+  [[group.partner]]
+  name = "SBS Australia"
+  nameZh = "澳大利亚特别广播服务公司（SBS）"
+  logo = "sbs-australia.svg"
 
   [[group.partner]]
   name = "EuAsia News"
@@ -168,21 +519,14 @@ titleZh = "学术研究机构、媒体、企业等"
   logo = "iiiher.png"
 
   [[group.partner]]
-  name = "Moonshot Academy"
-  nameZh = "探月学院"
-  logo = "moonshot-academy.jpg"
-  shape = "tall"
-
-  [[group.partner]]
   name = "Lean In College, Lean In China"
   nameZh = "励媖高校"
   logo = "lean-in-college.png"
   shape = "tall"
 
   [[group.partner]]
-  name = "Feishu"
-  nameZh = "飞书"
-  logo = "feishu.png"
+  name = "Society of Women Engineers"
+  logo = "society-of-women-engineers.svg"
   shape = "wide"
 
   [[group.partner]]
@@ -191,14 +535,21 @@ titleZh = "学术研究机构、媒体、企业等"
   shape = "tall"
 
   [[group.partner]]
-  name = "Peking University School of Transnational Law"
-  nameZh = "北京大学国际法学院"
-  logo = "pku-school-of-transnational-law.png"
+  name = "ShePower"
+  nameZh = "睿问 ShePower"
+  logo = "shepower.webp"
   shape = "wide"
 
   [[group.partner]]
-  name = "Society of Women Engineers"
-  logo = "society-of-women-engineers.svg"
+  name = "Walmart China"
+  nameZh = "沃尔玛（中国）"
+  logo = "walmart-china.svg"
+  shape = "wide"
+
+  [[group.partner]]
+  name = "DBS Bank (China)"
+  nameZh = "星展银行（中国）"
+  logo = "dbs-china.svg"
   shape = "wide"
 
   [[group.partner]]
@@ -208,7 +559,44 @@ titleZh = "学术研究机构、媒体、企业等"
   shape = "wide"
 
   [[group.partner]]
+  name = "Feishu"
+  nameZh = "飞书"
+  logo = "feishu.png"
+  shape = "wide"
+
+  [[group.partner]]
+  name = "Haidilao"
+  nameZh = "海底捞"
+  logo = "haidilao.svg"
+  shape = "wide"
+
+  [[group.partner]]
+  name = "MIXUE Thailand"
+  nameZh = "泰国蜜雪冰城"
+  logo = "mixue-thailand.svg"
+  shape = "wide"
+
+  [[group.partner]]
   name = "Hansheng Law Offices"
   nameZh = "汉盛律师事务所"
   logo = "hansheng-law-offices.png"
+  shape = "wide"
+
+  [[group.partner]]
+  name = "Impact Hub Shanghai"
+  nameZh = "Impact Hub Shanghai"
+  logo = "impact-hub-shanghai.png"
+  shape = "tall"
+
+  [[group.partner]]
+  name = "Letian Xinqing"
+  nameZh = "乐天心晴"
+  logo = "letian-xinqing.png"
+  shape = "tall"
+
+  [[group.partner]]
+  name = "AAAAH! CULTURE"
+  nameZh = "AAAAH! CULTURE"
+  logo = "aaaah-culture.png"
+  dark = true
   shape = "wide"

@@ -26,7 +26,7 @@
         <div><dt>{{ $o.idLabel }}</dt><dd>{{ partial "legal/value.html" $o.registrationNumber }}</dd></div>
         <div><dt>{{ T "donateCurrency" }}</dt><dd>{{ $c.currency }}</dd></div>
       </dl>
-      <p class="ph-donate__reg">{{ T "donateElsewhere" }} {{ range $i, $x := where $all "id" "ne" $id }}{{ if $i }} · {{ end }}{{ $xo := index (where $orgs "id" $x.id) 0 }}<a href="{{ printf "donate/%s/" $x.id | relLangURL }}">{{ if $zh }}{{ $xo.countryZh }}{{ else }}{{ $xo.country }}{{ end }}</a>{{ end }}</p>
+      <p class="ph-donate__reg">{{ T "donateElsewhere" }}{{ range $i, $x := where $all "id" "ne" $id }}{{ if $i }} · {{ end }}{{ $xo := index (where $orgs "id" $x.id) 0 }}<a href="{{ printf "donate/%s/" $x.id | relLangURL }}">{{ if $zh }}{{ $xo.countryZh }}{{ else }}{{ $xo.country }}{{ end }}</a>{{ end }}</p>
     </div>
     <div class="give{{ if $open }} give--embed{{ end }}" data-in style="--i:2">
       {{- if $open }}

@@ -132,7 +132,7 @@ disableKinds = ["taxonomy", "term", "rss"]
     weight = 5
 
   [[languages.en.menus.footer_help]]
-    name = "Talk to us on WeChat"
+    name = "Contact us on WeChat"
     url = "/get-help/#wechat"
     weight = 1
   [[languages.en.menus.footer_help]]
@@ -144,7 +144,7 @@ disableKinds = ["taxonomy", "term", "rss"]
     url = "/get-help/#handbooks"
     weight = 3
   [[languages.en.menus.footer_help]]
-    name = "Stay safe online"
+    name = "Safe browsing guide"
     url = "/get-help/#safety"
     weight = 4
 
@@ -187,7 +187,7 @@ disableKinds = ["taxonomy", "term", "rss"]
     weight = 6
   [[languages.zh-cn.menus.main]]
     identifier = "get-help"
-    name = "救助支持"
+    name = "寻求帮助"
     pageRef = "/get-help"
     weight = 7
     [languages.zh-cn.menus.main.params]
@@ -249,7 +249,7 @@ disableKinds = ["taxonomy", "term", "rss"]
     url = "/zh-cn/get-help/#handbooks"
     weight = 3
   [[languages.zh-cn.menus.footer_help]]
-    name = "安全浏览提示"
+    name = "安全浏览指南"
     url = "/zh-cn/get-help/#safety"
     weight = 4
 

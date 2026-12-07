@@ -16,5 +16,5 @@
 <link rel="icon" href="{{ "img/awdpi-favicon.png" | relURL }}"><link rel="apple-touch-icon" href="{{ "img/awdpi-touch.png" | relURL }}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="{{ site.Language.Params.fonts }}" rel="stylesheet">
-<link rel="stylesheet" href="{{ "css/style.css" | relURL }}">
+<link rel="stylesheet" href="{{ "css/style.css" | relURL }}?v={{ substr (readFile "static/css/style.css" | md5) 0 10 }}">
 {{ block "head" . }}{{ end }}{{ partial "jsonld.html" . }}</head>
