@@ -21,8 +21,10 @@ permissions:
   actions: write
   id-token: write
 
+# One queue per branch: the live site imports on main; a test branch (see tools/wechat-sync/stress/) has its own
+# queue, so a test never cancels a real submission's run.
 concurrency:
-  group: wechat-import
+  group: wechat-import-${{ github.ref_name }}
   cancel-in-progress: false
 
 env:
@@ -45,7 +47,11 @@ jobs:
       - name: Check the submission id
         run: |
           [[ "$ID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] || { echo "Not a submission id: $ID"; exit 1; }
+      # Start from the branch as it is now, not as it was when the run was requested: a run that waited in the queue would
+      # otherwise not see the articles the run before it just pushed, import them again and conflict when pushing.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
       # GitHub's OIDC token; the role can only read submissions and read and write progress.
       - uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -67,13 +73,17 @@ jobs:
       # One commit per article; one that fails is reported on its own progress page and the others go on.
       - name: Import
         run: tools/wechat-sync/import-queue.sh
-      # English versions (tools/wechat-sync/translate.mjs): these articles, then up to 20 older ones still without one.
+      # English versions (tools/wechat-sync/translate.mjs): the articles this run added or changed, then up to 20 older
+      # ones still without one. An article that was already on the site as it is keeps its English version.
       # A failure here does not stop the import; the English site shows the Chinese text until a later run.
       - name: Translate into English
         continue-on-error: true
         run: |
-          slugs=$(while read -r id; do jq -r .slug "$RUNNER_TEMP/$id/result.json"; done < "$RUNNER_TEMP/done" | paste -sd, -)
-          node tools/wechat-sync/translate.mjs . --slugs "$slugs" --redo --concurrency 2 || echo "::warning::Translating the new articles failed"
+          slugs=$(while read -r id; do jq -r .slug "$RUNNER_TEMP/$id/result.json"; done < "$RUNNER_TEMP/changed" | paste -sd, -)
+          # An empty --slugs would mean every story, and with --redo would translate the whole site again.
+          if [[ -n "$slugs" ]]; then
+            node tools/wechat-sync/translate.mjs . --slugs "$slugs" --redo --concurrency 2 || echo "::warning::Translating the new articles failed"
+          fi
           node tools/wechat-sync/translate.mjs . --limit 20 --concurrency 4 || echo "::warning::Translating older articles failed"
           git add -A content
           git diff --cached --quiet || git commit -q -m "English versions of stories from WeChat"
@@ -95,14 +105,16 @@ jobs:
           git log --oneline "$(cat "$RUNNER_TEMP/start")..HEAD"
           pushed=false
           for attempt in 1 2 3; do
-            if git pull -q --rebase origin main && git push -q origin HEAD:main; then pushed=true; break; fi
+            if git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME"; then pushed=true; break; fi
+            # Undo a rebase that stopped on a conflict, or every later attempt fails on the unmerged files.
+            git rebase --abort 2>/dev/null || true
             sleep 5
           done
           $pushed
           echo "changed=true" >> "$GITHUB_OUTPUT"
       # A push made with the workflow's own token does not start other workflows, so start the deploy explicitly.
       - name: Publish the site
-        if: env.DRY_RUN != 'true' && steps.commit.outputs.changed == 'true'
+        if: env.DRY_RUN != 'true' && steps.commit.outputs.changed == 'true' && github.ref_name == 'main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run deploy.yml --ref main

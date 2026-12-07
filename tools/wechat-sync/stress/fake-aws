@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Stand-in for the aws command in the stress test (see README.md). The workflow's AWS role only trusts main, so on a
+# test branch the "S3" objects (inbox/, status/) live as files under <branch>/ on the branch stress-state of this
+# repository instead, read and written through GitHub's contents API.
+# Handles only the calls the import workflow makes:
+#   aws s3 cp s3://bucket/key <file or ->      aws s3 cp <file or -> s3://bucket/key
+#   aws s3api list-objects-v2 --bucket b --prefix p ... --output text
+set -euo pipefail
+repo=${GITHUB_REPOSITORY:?}
+ns=${STRESS_NS:?}
+state=stress-state
+
+path_of() { local k=${1#s3://}; echo "$ns/${k#*/}"; } # s3://bucket/status/x.json -> <branch>/status/x.json
+
+read_object() {
+  local out
+  out=$(gh api "repos/$repo/contents/$1?ref=$state" -H "Accept: application/vnd.github.raw+json" 2>/dev/null) || return 1
+  printf '%s\n' "$out"
+}
+
+# Several runs and the test driver write at once; GitHub refuses a write based on an older branch head, so retry.
+write_object() {
+  local b64 sha i
+  b64=$(mktemp)
+  base64 < "$2" | tr -d '\n' > "$b64"
+  for i in $(seq 1 15); do
+    sha=$(gh api "repos/$repo/contents/$1?ref=$state" --jq .sha 2>/dev/null || true)
+    if jq -n --arg m "state: $1" --arg b "$state" --rawfile c "$b64" --arg sha "$sha" \
+      '{message: $m, branch: $b, content: $c} + (if $sha == "" then {} else {sha: $sha} end)' |
+      gh api -X PUT "repos/$repo/contents/$1" --input - >/dev/null 2>&1; then
+      rm -f "$b64"
+      return 0
+    fi
+    sleep $((RANDOM % 4 + 1))
+  done
+  echo "fake-aws: could not write $1" >&2
+  return 1
+}
+
+case "${1:-} ${2:-}" in
+  "s3 cp")
+    src=$3 dst=$4
+    if [[ "$src" == s3://* ]]; then
+      if [[ "$dst" == - ]]; then read_object "$(path_of "$src")"; else read_object "$(path_of "$src")" > "$dst"; fi
+    else
+      tmp=$(mktemp)
+      if [[ "$src" == - ]]; then cat > "$tmp"; else cp "$src" "$tmp"; fi
+      write_object "$(path_of "$dst")" "$tmp"
+    fi
+    ;;
+  "s3api list-objects-v2")
+    prefix=""
+    while (($#)); do [[ "$1" == --prefix ]] && prefix=$2; shift; done
+    gh api "repos/$repo/contents/$ns/${prefix%/}?ref=$state" --jq '.[].path' 2>/dev/null |
+      sed "s|^$ns/||" | paste -s - || true
+    ;;
+  *)
+    echo "fake-aws: not handled: $*" >&2
+    exit 1
+    ;;
+esac

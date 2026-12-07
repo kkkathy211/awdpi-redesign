@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Imports each submission listed in $RUNNER_TEMP/ids (from pending.sh) and commits each article on its own, so one
 # that fails leaves nothing behind and does not stop the others. A failed one gets "failed" on its progress page.
-# Writes the imported ids to $RUNNER_TEMP/done and each result to $RUNNER_TEMP/<id>/result.json.
+# Writes the imported ids to $RUNNER_TEMP/done, those that added or changed something on the site to
+# $RUNNER_TEMP/changed (only these are translated again), and each result to $RUNNER_TEMP/<id>/result.json.
 # Fails only when nothing was imported. Used by .github/workflows/wechat-import.yml.
 set -uo pipefail
 UUID='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 git config user.name "github-actions[bot]"
 git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 : > "$RUNNER_TEMP/done"
+: > "$RUNNER_TEMP/changed"
 # The ids come in on descriptor 3, so nothing in the loop can swallow them by reading stdin.
 while read -r id <&3; do
   [[ "$id" =~ $UUID ]] || continue
@@ -24,6 +26,7 @@ while read -r id <&3; do
     else
       git diff --cached --stat | tail -3
       git commit -q -m "Story from WeChat: $(jq -r .title "$dir/result.json")" -m "Submission $id"
+      echo "$id" >> "$RUNNER_TEMP/changed"
     fi
     echo "$id" >> "$RUNNER_TEMP/done"
   else
