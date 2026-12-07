@@ -213,6 +213,9 @@ html.chat-full .qx { display: none; } /* the full-window chat has its own Quick 
 .btn--ink { background: var(--ink); color: #fff; box-shadow: 0 8px 22px rgba(38, 24, 14, .22); }
 .btn--ink:hover { background: #000; }
 .art-hero .btn--line:not(:hover) { background: rgba(255, 255, 255, .18); }
+/* Home with a real event photo: the photo fills the left of the first screen and fades into the orange where the words sit */
+.art-hero--photo .art-hero__img { width: 44%; object-position: 60% 50%; -webkit-mask-image: linear-gradient(to right, #000 84%, transparent); mask-image: linear-gradient(to right, #000 84%, transparent); }
+@media (max-width: 1023px) { .art-hero--photo .art-hero__img { width: 100%; object-position: 42% 40%; -webkit-mask-image: linear-gradient(#000 72%, transparent); mask-image: linear-gradient(#000 72%, transparent); } }
 /* the values band: a fixed label, then the values running slowly in one size and one language, plain dots between.
    Speed is set from the track's width in app.js (about 36px a second); hover or the button pauses it. */
 .ticker { position: relative; min-width: 0; display: flex; align-items: center; background: var(--surface); border-top: 1px solid rgba(38, 24, 14, .08); }
@@ -1166,6 +1169,9 @@ a:hover .arrow { background: var(--c); color: var(--ink); transform: translateX(
 .js .ph-about__strip { display: block; animation: strip-up 1.2s var(--ease) both, hide-late .01s linear 2.3s both; animation-delay: calc(.55s + var(--j) * 160ms), 2.3s; }
 @keyframes hide-late { to { opacity: 0; visibility: hidden; } }
 @keyframes strip-up { from { transform: translateY(60%); opacity: 0; } }
+/* About with a real group photo instead of the illustration: no multiply blend, rounded like the other pictures */
+.ph-about__art--photo { border-radius: 18px; }
+.ph-about__art--photo img { mix-blend-mode: normal; }
 
 /* Focus areas: one sentence that finishes itself with each program, an arched picture that changes with it */
 .ph--focus { background: radial-gradient(55% 65% at 100% 20%, var(--orange-t) 0%, rgba(255, 235, 229, 0) 70%), radial-gradient(40% 50% at 0% 100%, var(--yellow-t) 0%, rgba(255, 242, 227, 0) 70%), var(--bg); }
@@ -2270,3 +2276,10 @@ a.net__org:hover .net__go svg { transform: translateX(3px); }
   .plogo__img img { max-height: 54px; }
 }
 .plogo__img--text { font: 700 19px/1.2 var(--f-d); letter-spacing: -0.01em; text-align: center; color: var(--ink); opacity: .72; }
+
+/* About: one wide team photo under the network cards */
+.net__photo { margin: clamp(40px, 5vw, 64px) 0 0; }
+.net__photo .frame { aspect-ratio: 16 / 8; border-radius: var(--r); overflow: hidden; }
+.net__photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.net__photo figcaption { margin-top: 14px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+@media (max-width: 767px) { .net__photo .frame { aspect-ratio: 3 / 2; } }
