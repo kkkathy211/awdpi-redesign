@@ -26,6 +26,8 @@ disableKinds = ["taxonomy", "term", "rss"]
   # (repository awdp-avoice/avoice-chat-relay), which only answers the origins it lists: awdpi.org, www.awdpi.org,
   # the GitHub Pages preview and local previews on ports 8765 and 8790. Remove to hide the chat.
   chatEndpoint = "https://0p5gm3p4n0.execute-api.eu-north-1.amazonaws.com/prod/v1/chat"
+  # Contact form on the Support us page: stack awdpi-contact-form (../awdpi-contact-form), e-mails each message to contact@awdpi.org via SES.
+  contactEndpoint = "https://aqmbn6tox6.execute-api.eu-north-1.amazonaws.com/v1/contact"
 
 [security]
   # Pages are written as HTML files (content/**/*.html); Hugo blocks that by default.

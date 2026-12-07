@@ -1338,6 +1338,12 @@ a.need:hover .need__go svg { transform: translateX(4px); }
 .reach__form ::placeholder { color: #b6a796; }
 .reach__send { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin-top: 4px; }
 .reach__send p { flex: 1 1 16em; font-size: 14.5px; color: var(--muted); }
+.reach__status:empty { display: none; }
+.reach__status[data-kind="ok"] { color: #2f7a4b; font-weight: 600; }
+.reach__status[data-kind="err"] { color: var(--red-d); font-weight: 600; }
+.reach__form.is-sending button[type="submit"] { opacity: .6; cursor: progress; }
+.reach__hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.reach__nojs { font-size: 14.5px; color: var(--muted); }
 .reach__side { display: flex; flex-direction: column; gap: 22px; padding: clamp(32px, 4vw, 56px); background: linear-gradient(160deg, var(--orange-t) 0%, #fff3e4 50%, var(--yellow-t) 100%); }
 .reach__list { display: flex; flex-direction: column; }
 .reach__row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 20px; gap: 16px; align-items: center; padding: 16px 0; border-bottom: 1px solid rgba(180, 80, 10, .14); text-decoration: none; color: var(--ink); }
@@ -2279,3 +2285,6 @@ a.net__org:hover .net__go svg { transform: translateX(3px); }
   .pstats--list .pstat b { font-size: 28px; }
   .pstats--list .pstat > span { font-size: 15px; }
 }
+
+/* A Chinese line that may only break between its phrases (e.g. the vision: 为女性创造 / 爱与平等的世界) */
+.phr { display: inline-block; }

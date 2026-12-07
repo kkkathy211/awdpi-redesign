@@ -1,8 +1,9 @@
 ---
 # Network privacy page: lists each organisation's privacy notice and explains how awdpi.org handles
 # information about visitors. AWDPI United Kingdom runs the website, so it is the controller here.
-# Keep "What happens when you visit" in step with what the site actually loads. Before launch:
-# when the "Write to us" form on the Support us page is connected, add the service that delivers it.
+# Keep "What happens when you visit" in step with what the site actually loads.
+# "The contact form" (added 2026-12-07) describes stack awdpi-contact-form (folder awdpi-contact-form next to this
+# repository): keep it in step with src/index.mjs and template.yaml there.
 # The Chinese version (content/zh-cn/privacy.md) is a translation; keep both in step.
 # "The Avoice AI assistant" (added 2026-11-16) must be confirmed before launch: which AWDPI organisation operates
 # the assistant and holds the AWS account (the Avoice plan names AWDPI Belgium, while this page names AWDPI United
@@ -17,7 +18,7 @@ headTitle: Privacy | AWDPI
 description: "How the AWDPI organisations handle personal information, and how awdpi.org handles information about visitors."
 type: legal
 layout: prose
-lastUpdated: "2026-11-25"
+lastUpdated: "2026-12-07"
 ---
 AWDPI is an international network of independently registered non-profit organisations. Each organisation decides how it uses the personal information it collects, is responsible for it under the law of its own country, and has its own privacy notice:
 
@@ -42,6 +43,17 @@ The website does not use analytics, advertising or tracking tools, and it does n
 We use this information only to run a working, secure website. Our lawful basis is our legitimate interest in doing so (UK GDPR Article 6(1)(f)).
 
 Because we do not track visitors, the website works the same way whether or not your browser sends a "Do Not Track" or "Global Privacy Control" signal.
+
+## The contact form {#contact-form}
+
+The form on our [Support us](/support-us/) page lets partners, volunteers and others write to us.
+
+- **What is sent.** Your first and last name, your e-mail address, your message, which language version of the page you used and, if you picked one of the ways to work with us on that page, its name.
+- **How it reaches us.** Your browser sends the form to our service in the Amazon Web Services (AWS) data centre in Stockholm, Sweden. The service immediately e-mails it to contact@awdpi.org through Amazon Simple Email Service, with your e-mail address as the reply address. The service does not store your message, and our logs record only whether a message was sent, not what you wrote or who you are. To stop the form being misused, it counts messages from each connection using an irreversibly scrambled (hashed) form of your IP address, set to be deleted after about an hour.
+- **What we do with it.** We read your message and reply by e-mail. The e-mail and our reply are kept in our mailbox like any other e-mail to AWDPI, as the AWDPI United Kingdom [privacy notice](/uk/privacy/) describes.
+- **If you need support for yourself**, the [Get help](/get-help/) page explains faster and more private ways to reach us.
+
+AWS acts as our processor under a data processing agreement. Our lawful basis is our legitimate interest in answering people who contact us (UK GDPR Article 6(1)(f)).
 
 ## The Avoice AI assistant {#the-avoice-ai-assistant}
 
@@ -116,7 +128,7 @@ BEACON keeps your sign-in session and your language choice in your browser's loc
 
 ## Transfers outside the United Kingdom
 
-The AI assistant and BEACON run in Sweden, in the European Economic Area. UK regulations approve transfers of personal data to the European Economic Area. Some BEACON coordinators and administrators live outside the United Kingdom; they reach BEACON data only through the app and only as their role needs, and the safeguards described in the AWDPI United Kingdom [privacy notice](/uk/privacy/) apply.
+The AI assistant, the contact form and BEACON run in Sweden, in the European Economic Area. UK regulations approve transfers of personal data to the European Economic Area. Some BEACON coordinators and administrators live outside the United Kingdom; they reach BEACON data only through the app and only as their role needs, and the safeguards described in the AWDPI United Kingdom [privacy notice](/uk/privacy/) apply.
 
 GitHub, Google and Amazon Web Services are based in the United States. All three are certified under the Data Privacy Framework, and UK regulations approve transfers of personal data to certified US companies (the UK–US "data bridge").
 

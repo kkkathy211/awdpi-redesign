@@ -174,10 +174,27 @@ const headStuck = () => { const h = document.querySelector('.site'); return h ? 
   if (guess) show(guess);
 })();
 
-// The prototype form does not send anything.
+// Support us: the contact form posts to the awdpi-contact-form API (AWS eu-north-1), which e-mails the message to
+// AWDPI with SES and keeps no copy. "website" is a honeypot that people never see.
 (() => {
-  const f = document.querySelector('[data-proto-form]'); if (!f) return;
-  f.addEventListener('submit', e => { e.preventDefault(); const n = f.querySelector('[data-form-note]'); if (n) n.hidden = false; });
+  const f = document.querySelector('[data-contact-form]'); if (!f) return;
+  const status = f.querySelector('[data-form-status]'), btn = f.querySelector('button[type="submit"]'), d = f.dataset;
+  const say = (text, kind) => { status.textContent = text; status.dataset.kind = kind || ''; };
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (f.classList.contains('is-sending')) return;
+    const v = name => (f.elements[name] ? f.elements[name].value : '');
+    f.classList.add('is-sending'); btn.disabled = true; say(d.msgSending);
+    try {
+      const r = await fetch(d.endpoint, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ first: v('first'), last: v('last'), email: v('email'), message: v('message'), website: v('website'), topic: d.topic || '', lang: d.lang }),
+      });
+      if (r.ok) { f.reset(); delete d.topic; document.querySelectorAll('.way3.is-picked').forEach(c => c.classList.remove('is-picked')); say(d.msgOk, 'ok'); }
+      else say(r.status === 429 ? d.msgRate : d.msgErr, 'err');
+    } catch (err) { say(d.msgErr, 'err'); }
+    f.classList.remove('is-sending'); btn.disabled = false;
+  });
 })();
 
 // Map: pointing at an office lights up its pin (and the reverse). While on screen and untouched, it walks through the offices.
@@ -673,6 +690,7 @@ const headStuck = () => { const h = document.querySelector('.site'); return h ? 
   cards.forEach(c => c.addEventListener('click', e => {
     e.preventDefault();
     cards.forEach(x => x.classList.toggle('is-picked', x === c));
+    const t = c.querySelector('.way3__t'); if (t) form.dataset.topic = t.textContent.trim();
     if (msg && (!msg.value.trim() || msg.value === msg.dataset.auto)) { msg.value = c.dataset.wayLine; msg.dataset.auto = c.dataset.wayLine; }
     const sec = document.getElementById('write');
     scrollTo({ top: sec.getBoundingClientRect().top + scrollY - headStuck() - 8, behavior: calm ? 'auto' : 'smooth' });
